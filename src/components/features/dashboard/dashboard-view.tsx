@@ -4,12 +4,11 @@ import { cn } from '@/utils'
 import { ActiveSessionBanner } from './active-session-banner'
 import { ListsSectionCard } from './lists-section-card'
 import { GetStartedCard } from './get-started-card'
-import { LikelyNeededCard } from './likely-needed-card'
 import { MonthSpendingCard } from './month-spending-card'
 import { NoSessionBanner } from './no-session-banner'
 import { StoreVisitsCard } from './store-visits-card'
 import { UpNextList } from './up-next-list'
-import { GET_STARTED_RECEIPTS, type DashboardModel } from './helpers/build-dashboard-model'
+import { type DashboardModel } from './helpers/build-dashboard-model'
 
 interface Props {
 	model: DashboardModel
@@ -26,9 +25,6 @@ interface Props {
 export function DashboardView({ model, isGuest = false, hasLists }: Props) {
 	const hasUpNext = model.upNext.length > 0
 	const { getStarted } = model
-	const receiptsCount = model.likelyNeeded.receiptsCount ?? 0
-	// A section waits for something to show: items likely needed, or the three receipts that make "nothing due" a real answer.
-	const shouldShowLikelyNeeded = model.likelyNeeded.items.length > 0 || receiptsCount >= GET_STARTED_RECEIPTS
 	const shouldShowSpending = !getStarted || model.hasReceipts
 	const shouldShowLists = !getStarted || model.lists.items.length > 0
 	// The current step of "Get Started" already offers the next action, so the no-trip hero would only repeat it.
@@ -39,7 +35,7 @@ export function DashboardView({ model, isGuest = false, hasLists }: Props) {
 	const showBanner = !getStarted || Boolean(model.activeSession)
 	// Store visits has no empty row of its own to show here: it comes back with its first visit.
 	const shouldShowStoreVisits = showActivityHero && (!getStarted || model.storeVisits.length > 0)
-	const showSections = shouldShowLists || shouldShowStoreVisits || shouldShowLikelyNeeded
+	const showSections = shouldShowLists || shouldShowStoreVisits
 	// Without lists the hero already is the upload button, so the header one would just repeat it.
 	const showHeaderUpload = hasLists
 
@@ -111,9 +107,6 @@ export function DashboardView({ model, isGuest = false, hasLists }: Props) {
 						/>
 					) : null}
 					{shouldShowStoreVisits ? <StoreVisitsCard visits={model.storeVisits} /> : null}
-					{shouldShowLikelyNeeded ? (
-						<LikelyNeededCard likelyNeeded={model.likelyNeeded} />
-					) : null}
 				</div>
 			) : null}
 

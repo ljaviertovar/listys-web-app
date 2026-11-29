@@ -30,8 +30,8 @@ OCR Edge Functions.
 
 ## Architectural Boundaries
 
-The dashboard combines server-side reads of owned lists, receipts, completed sessions, likely-needed items, and stores.
-The likely-needed-items handler uses an owner-scoped Postgres RPC. The spending handler reads owner-scoped
+The dashboard combines server-side reads of owned lists, receipts, completed sessions, and stores.
+The spending handler reads owner-scoped
 receipt data for the dashboard and uses a separate RPC for compatibility fields. The spending card fetches its own
 summary using the visitor’s time zone and supports month and all-time views. Store reads include the latest owned visit.
 See the [spending contract](../reference/api-v1.md#spending-and-store-visits).

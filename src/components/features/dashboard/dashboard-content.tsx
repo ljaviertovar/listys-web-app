@@ -1,5 +1,5 @@
 import { ensureDefaultPantry } from '@/lib/server/services/default-pantry.service'
-import { getBaseLists, getLikelyNeededItems, getShoppingHistory, getStores, getTickets } from '@/lib/api/endpoints'
+import { getBaseLists, getShoppingHistory, getStores, getTickets } from '@/lib/api/endpoints'
 import { createClient } from '@/lib/supabase/server'
 
 import { DashboardLoadError } from './dashboard-load-error'
@@ -17,13 +17,12 @@ export async function DashboardContent() {
 	await ensureDefaultPantry()
 
 	const supabase = await createClient()
-	const [userResult, baseListsResult, ticketsResult, historyResult, likelyNeededResult, storesResult, activeSessionsResult] =
+	const [userResult, baseListsResult, ticketsResult, historyResult, storesResult, activeSessionsResult] =
 		await Promise.all([
 			supabase.auth.getUser(),
 			getBaseLists(),
 			getTickets(),
 			getShoppingHistory(),
-			getLikelyNeededItems(),
 			getStores(),
 			supabase
 				.from('shopping_sessions')
@@ -42,7 +41,7 @@ export async function DashboardContent() {
 		])
 
 	// A failed request must not be shown as an empty account: with no data the page would invite the user to start from scratch.
-	if ([baseListsResult, ticketsResult, historyResult, likelyNeededResult, storesResult, activeSessionsResult].some(result => result.error)) {
+	if ([baseListsResult, ticketsResult, historyResult, storesResult, activeSessionsResult].some(result => result.error)) {
 		return <DashboardLoadError />
 	}
 
@@ -63,9 +62,6 @@ export async function DashboardContent() {
 		baseLists,
 		tickets: ticketsResult.data ?? [],
 		trips: historyResult.data ?? [],
-		likelyNeeded: likelyNeededResult.data ?? [],
-		likelyNeededHasHistory: Boolean(likelyNeededResult.meta?.has_history),
-		likelyNeededReceiptCount: Number(likelyNeededResult.meta?.receipts_count ?? 0),
 		stores: storesResult.data ?? [],
 			currentUserId: user?.id ?? null,
 		activeSession: activeSessions?.[0] ?? null,

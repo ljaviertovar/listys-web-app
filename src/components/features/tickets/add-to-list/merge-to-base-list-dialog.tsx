@@ -114,7 +114,9 @@ export function MergeToBaseListDialog({
 				title={reviewing ? 'Review Matches' : 'Add or Update Items'}
 				description={
 					reviewing ? (
-						`Check how these items are added to “${listName}”. Nothing is added until you confirm.`
+						<>
+							Check how these items are added to <strong className='font-semibold text-foreground'>{listName}</strong>. Nothing is added until you confirm.
+						</>
 					) : mode === 'new' ? (
 						<>
 							Create a new list with the{' '}
