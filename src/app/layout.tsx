@@ -84,11 +84,11 @@ export const metadata: Metadata = {
 		title: 'Listys',
 	},
 	icons: {
-		apple: [{ url: '/icons/pwa/ios/180.png', sizes: '180x180', type: 'image/png' }],
+		apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
 		icon: [
-			{ url: '/icons/pwa/ios/32.png', sizes: '32x32', type: 'image/png' },
-			{ url: '/icons/pwa/android/android-launchericon-192-192.png', sizes: '192x192', type: 'image/png' },
-			{ url: '/icons/pwa/android/android-launchericon-512-512.png', sizes: '512x512', type: 'image/png' },
+			{ url: '/favicon.ico', sizes: 'any' },
+			{ url: '/favicon.svg', type: 'image/svg+xml' },
+			{ url: '/favicon-96x96.png', sizes: '96x96', type: 'image/png' },
 		],
 	},
 }
