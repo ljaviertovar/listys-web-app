@@ -151,7 +151,13 @@ export function StoreDetailView({ store }: StoreDetailProps) {
 				open={mergePickerOpen}
 				onOpenChange={setMergePickerOpen}
 				title='Merge Into Another Store'
-				description={`Pick the store that will keep the receipts of “${store.name}”. “${store.name}” will be removed.`}
+				description={(
+					<>
+						Pick the store that will keep the receipts of{' '}
+						<strong className='font-semibold text-foreground'>{store.name}</strong>.{' '}
+						<strong className='font-semibold text-foreground'>{store.name}</strong> will be removed.
+					</>
+				)}
 				confirmLabel='Continue'
 				allowCreate={false}
 				searchable={false}
@@ -165,7 +171,12 @@ export function StoreDetailView({ store }: StoreDetailProps) {
 				open={mergeConfirmOpen}
 				onOpenChange={open => !open && !undoableMerge.pending && setMergeConfirmOpen(false)}
 				title={mergeTarget ? `Merge “${store.name}” into ${mergeTarget.name}` : 'Merge Stores'}
-				description={mergeTarget ? `“${store.name}” will be merged into ${mergeTarget.name}.` : undefined}
+				description={mergeTarget ? (
+					<>
+						<strong className='font-semibold text-foreground'>{store.name}</strong> will be merged into{' '}
+						<strong className='font-semibold text-foreground'>{mergeTarget.name}</strong>.
+					</>
+				) : undefined}
 				confirmLabel='Merge Stores'
 				loadingLabel='Merging…'
 				tone='primary'
@@ -177,7 +188,10 @@ export function StoreDetailView({ store }: StoreDetailProps) {
 					<Alert variant='info' role='note' data-testid='store-detail-merge-guidance'>
 						<HugeiconsIcon icon={InformationCircleIcon} strokeWidth={1.8} aria-hidden='true' />
 						<AlertTitle>What happens when you merge</AlertTitle>
-						<AlertDescription>Receipts, prices and item tags from “{store.name}” move to {mergeTarget.name}, and its name is kept as one of the names on receipts.</AlertDescription>
+						<AlertDescription>
+							Receipts, prices and item tags from <strong className='font-semibold text-foreground'>{store.name}</strong> move to{' '}
+							<strong className='font-semibold text-foreground'>{mergeTarget.name}</strong>, and its name is kept as one of the names on receipts.
+						</AlertDescription>
 					</Alert>
 				) : null}
 			</ConfirmSheet>

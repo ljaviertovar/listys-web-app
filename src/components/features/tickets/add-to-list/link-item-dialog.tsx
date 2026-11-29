@@ -39,7 +39,12 @@ export function LinkItemDialog({
 			open={open}
 			onOpenChange={next => !next && onClose()}
 			title='Choose Another Item'
-			description={`Choose an existing ${listName ?? 'list'} item to link to this receipt line.`}
+			description={(
+				<>
+					Choose an existing{' '}
+					<strong className='font-semibold text-foreground'>{listName ?? 'list'}</strong> item to link to this receipt line.
+				</>
+			)}
 			testId='link-item-dialog'
 			fit={false}
 		>

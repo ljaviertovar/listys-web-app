@@ -14,7 +14,6 @@ const KINDS: Record<UpNextKind, { icon: IconSvgElement; tone: 'ocr' | 'success' 
 	'receipt-failed': { icon: Invoice01Icon, tone: 'ocr' },
 	'trip-no-receipt': { icon: Attachment01Icon, tone: 'success' },
 	'partner-shopping': { icon: ShoppingCart02Icon, tone: 'success' },
-	'list-running-low': { icon: ShoppingCart02Icon, tone: 'primary' },
 	'list-stale': { icon: ShoppingCart02Icon, tone: 'primary' },
 }
 

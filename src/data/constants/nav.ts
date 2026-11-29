@@ -20,7 +20,7 @@ export const NAV_ITEMS: NavItemO[] = [
 ]
 
 export const MARKETING_SECTION_LINKS = [
-	{ label: 'Prices', href: '/#prices' },
+	{ label: 'Spending', href: '/#spending' },
 	{ label: 'What it remembers', href: '/#what-it-remembers' },
 	{ label: 'How it works', href: '/#how-it-works' },
 	{ label: 'Shared lists', href: '/#shared-lists' },

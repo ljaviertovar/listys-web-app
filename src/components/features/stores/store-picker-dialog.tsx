@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useState, type FormEvent } from 'react'
+import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { InformationCircleIcon, Loading03Icon } from '@hugeicons/core-free-icons'
 
@@ -23,7 +23,7 @@ interface StorePickerDialogProps {
 	open: boolean
 	onOpenChange: (open: boolean) => void
 	title: string
-	description?: string
+	description?: ReactNode
 	confirmLabel: string
 	/** Offers "Create “…”" for a name no store has. Off when only an existing store makes sense (merging). */
 	allowCreate?: boolean

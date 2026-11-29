@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
 	buildDashboardModel,
 	currentMonthRange,
-	formatCadence,
 	formatShortDate,
 	pluralize,
 	type DashboardModelInput,
@@ -221,19 +220,13 @@ describe('buildDashboardModel', () => {
 		expect(build().lastTrip).toBeNull()
 	})
 
-	it('builds likely-needed explanations and recent store visits with the right destination', () => {
+	it('builds recent store visits with the right destination', () => {
 		const model = build({
-			likelyNeeded: [{ id: 'i1', name: 'Milk', base_list: { id: 'l1', name: 'Pantry' }, usual_store: { id: 's1', name: 'Metro' }, interval_days: 9.4, days_since: 12 }],
-			likelyNeededHasHistory: true,
 			stores: [
 				{ id: 's1', name: 'Metro', last_visit: { kind: 'trip', id: 'trip-1', at: '2026-02-18T22:24:00Z', total_amount: 84.2 } },
 				{ id: 's2', name: 'Costco', last_visit: { kind: 'receipt', id: 'ticket-1', at: '2026-02-12T10:00:00Z', total_amount: null } },
 			],
 		})
-		expect(model.likelyNeeded).toEqual({ hasHistory: true, receiptsCount: 0, items: [{
-			id: 'i1', name: 'Milk', base_list: { id: 'l1', name: 'Pantry' }, usual_store: { id: 's1', name: 'Metro' },
-			interval_days: 9.4, days_since: 12, cadence: 'Usually every 9 days · last bought 12 days ago',
-		}] })
 		expect(model.storeVisits).toEqual([
 			{ storeId: 's1', storeName: 'Metro', kind: 'trip', id: 'trip-1', dateLabel: '18 Feb', itemsCount: null, total: 84.2, href: '/trips' },
 			{ storeId: 's2', storeName: 'Costco', kind: 'receipt', id: 'ticket-1', dateLabel: '12 Feb', itemsCount: null, total: null, href: '/tickets/ticket-1' },
@@ -244,6 +237,7 @@ describe('buildDashboardModel', () => {
 describe('buildDashboardModel get started', () => {
 	const trip = { id: 't1', name: 'Trip', base_list_id: 'l1', total_amount: 10, completed_at: '2026-02-10T10:00:00Z', base_list: { name: 'NO frills' } }
 	const receipt = { id: 'r1', store_name: null, ocr_status: 'completed' as const, total_items: 3, created_at: '2026-02-10T10:00:00Z', base_list_id: null }
+	const receipts = (count: number) => Array.from({ length: count }, (_, i) => ({ ...receipt, id: `r${i}` }))
 
 	it('starts a new account at the first step with nothing done', () => {
 		const { getStarted, hasReceipts } = build({ baseLists: [] })
@@ -259,8 +253,8 @@ describe('buildDashboardModel get started', () => {
 	})
 
 	it('moves on to the receipts step with a list and a completed trip', () => {
-		expect(build({ trips: [trip], likelyNeededReceiptCount: 1 }).getStarted).toMatchObject({ completed: 2, current: 'receipts', receiptsCount: 1 })
-		expect(build({ trips: [trip], likelyNeededReceiptCount: 2 }).getStarted?.current).toBe('receipts')
+		expect(build({ trips: [trip], tickets: receipts(1) }).getStarted).toMatchObject({ completed: 2, current: 'receipts', receiptsCount: 1 })
+		expect(build({ trips: [trip], tickets: receipts(2) }).getStarted?.current).toBe('receipts')
 	})
 
 	it('ignores a trip that has no completion date', () => {
@@ -268,13 +262,13 @@ describe('buildDashboardModel get started', () => {
 	})
 
 	it('is gone once the list, the trip and three receipts exist', () => {
-		expect(build({ trips: [trip], likelyNeededReceiptCount: 3 }).getStarted).toBeNull()
+		expect(build({ trips: [trip], tickets: receipts(3) }).getStarted).toBeNull()
 	})
 
 	it('comes back when the only list is deleted', () => {
-		const withList = build({ baseLists: [noFrills], trips: [], likelyNeededReceiptCount: 0 })
+		const withList = build({ baseLists: [noFrills], trips: [] })
 		expect(withList.getStarted?.current).toBe('trip')
-		expect(build({ baseLists: [], trips: [], likelyNeededReceiptCount: 0 }).getStarted?.current).toBe('list')
+		expect(build({ baseLists: [], trips: [] }).getStarted?.current).toBe('list')
 	})
 
 	it('knows whether any receipt was uploaded, whatever its reading status', () => {
@@ -295,11 +289,6 @@ describe('helpers', () => {
 		expect(formatShortDate('not-a-date')).toBe('')
 	})
 
-	it('formats cadence with rounded days and correct singulars', () => {
-		expect(formatCadence(9.4, 1)).toBe('Usually every 9 days · last bought 1 day ago')
-		expect(formatCadence(0.4, 0)).toBe('Usually every 1 day · last bought 0 days ago')
-	})
-
 	it('calculates visitor-local month boundaries across zones, month edges, and DST', () => {
 		expect(currentMonthRange(new Date('2026-10-15T12:00:00Z'), 'UTC')).toEqual({ from: '2026-10-01T00:00:00.000Z', to: '2026-11-01T00:00:00.000Z' })
 		expect(currentMonthRange(new Date('2026-10-15T12:00:00Z'), 'Asia/Tokyo')).toEqual({ from: '2026-09-30T15:00:00.000Z', to: '2026-10-31T15:00:00.000Z' })
@@ -308,21 +297,7 @@ describe('helpers', () => {
 	})
 })
 
-describe('buildDashboardModel up next: running low and a partner shopping', () => {
-	const likely = (id: string, list: { id: string; name: string }) => ({ id, name: id, base_list: list, usual_store: null, interval_days: 7, days_since: 9 })
-
-	it('says which list is running low, the one with the most items likely needed', () => {
-		const model = build({
-			likelyNeeded: [likely('a', { id: 'l2', name: 'Weekly Groceries' }), likely('b', { id: 'l1', name: 'NO frills' }), likely('c', { id: 'l1', name: 'NO frills' })],
-		})
-
-		expect(model.upNext.find(item => item.kind === 'list-running-low')).toMatchObject({
-			title: 'NO frills is running low',
-			detail: '2 items likely needed',
-			href: '/base-lists/l1/edit',
-		})
-	})
-
+describe('buildDashboardModel up next: a partner shopping', () => {
 	it('invites to join a trip another person started on a shared list, and ignores the user’s own trips', () => {
 		const sessions = [
 			{ id: 's1', name: 'Mine', base_list_id: 'l1', user_id: 'me', items: [{ checked: true }] },

@@ -58,7 +58,7 @@ export default function Footer() {
 				</p>
 				<p className='flex basis-full flex-wrap justify-center gap-3 border-t border-dashed border-night-line pt-3.5 font-mono text-xs leading-[1.7] tracking-[0.06em]'>
 					<span className='flex min-h-11 items-center'>
-						Build by{' '}
+						Build by&nbsp;
 						<a
 							href='https://www.ljaviertovar.dev/'
 							target='_blank'

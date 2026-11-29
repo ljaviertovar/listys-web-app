@@ -116,7 +116,13 @@ export function StoresList({ stores }: StoresListProps) {
 				title='Merge Into Another Store'
 				description={
 					flow.kind === 'pick-target'
-						? `Pick the store that will keep the receipts of “${flow.source.name}”. “${flow.source.name}” will be removed.`
+						? (
+							<>
+								Pick the store that will keep the receipts of{' '}
+								<strong className='font-semibold text-foreground'>{flow.source.name}</strong>.{' '}
+								<strong className='font-semibold text-foreground'>{flow.source.name}</strong> will be removed.
+							</>
+						)
 						: undefined
 				}
 				confirmLabel='Continue'
@@ -135,7 +141,12 @@ export function StoresList({ stores }: StoresListProps) {
 				title={flow.kind === 'confirm-merge' ? `Merge “${flow.source.name}” into ${flow.target.name}` : 'Merge Stores'}
 				description={
 					flow.kind === 'confirm-merge'
-						? `“${flow.source.name}” will be merged into ${flow.target.name}.`
+						? (
+							<>
+								<strong className='font-semibold text-foreground'>{flow.source.name}</strong> will be merged into{' '}
+								<strong className='font-semibold text-foreground'>{flow.target.name}</strong>.
+							</>
+						)
 						: undefined
 				}
 				confirmLabel='Merge Stores'
@@ -150,7 +161,10 @@ export function StoresList({ stores }: StoresListProps) {
 						<Alert variant='info' role='note' data-testid='store-merge-guidance'>
 							<HugeiconsIcon icon={InformationCircleIcon} strokeWidth={1.8} aria-hidden='true' />
 							<AlertTitle>What happens when you merge</AlertTitle>
-							<AlertDescription>Receipts, prices and item tags from “{flow.source.name}” move to {flow.target.name}, and its name is kept as one of the names on receipts.</AlertDescription>
+							<AlertDescription>
+								Receipts, prices and item tags from <strong className='font-semibold text-foreground'>{flow.source.name}</strong> move to{' '}
+								<strong className='font-semibold text-foreground'>{flow.target.name}</strong>, and its name is kept as one of the names on receipts.
+							</AlertDescription>
 						</Alert>
 						{flow.error ? <p role='alert' className='text-sm text-destructive'>{flow.error}</p> : null}
 					</>

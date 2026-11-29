@@ -37,15 +37,6 @@ export interface DashboardTripInput {
 	receipts?: Array<{ id: string; total_amount: number | null }>
 }
 
-export interface DashboardLikelyNeededInput {
-	id: string
-	name: string
-	base_list: { id: string; name: string }
-	usual_store: { id: string; name: string } | null
-	interval_days: number
-	days_since: number
-}
-
 export interface DashboardStoreInput {
 	id: string
 	name: string
@@ -70,9 +61,6 @@ export interface DashboardModelInput {
 	activeSession: DashboardActiveSessionInput | null
 	/** Active sessions ordered newest first. The singular field remains for existing model callers. */
 	activeSessions?: DashboardActiveSessionInput[]
-	likelyNeeded?: DashboardLikelyNeededInput[]
-	likelyNeededHasHistory?: boolean
-	likelyNeededReceiptCount?: number
 	stores?: DashboardStoreInput[]
 	/** The signed-in user, to tell their own trips from a collaborator's. */
 	currentUserId?: string | null
@@ -99,8 +87,6 @@ export interface ListPreview {
 	lastTrip?: string | null
 }
 
-export interface LikelyNeededPreview extends DashboardLikelyNeededInput { cadence: string }
-
 export interface StoreVisitPreview {
 	storeId: string
 	storeName: string
@@ -112,7 +98,7 @@ export interface StoreVisitPreview {
 	href: string
 }
 
-export type UpNextKind = 'receipt-waiting' | 'receipt-failed' | 'trip-no-receipt' | 'list-running-low' | 'partner-shopping' | 'list-stale'
+export type UpNextKind = 'receipt-waiting' | 'receipt-failed' | 'trip-no-receipt' | 'partner-shopping' | 'list-stale'
 
 export interface UpNextItem {
 	id: string
@@ -156,7 +142,6 @@ export interface DashboardModel {
 	otherSessionCount: number
 	/** A few of the user's lists, flat: there is no group level any more. */
 	lists: { items: ListPreview[]; hiddenCount: number; hasDefaultList: boolean }
-	likelyNeeded: { hasHistory: boolean; receiptsCount?: number; items: LikelyNeededPreview[] }
 	storeVisits: StoreVisitPreview[]
 	upNext: UpNextItem[]
 	/** Lists with items, up to a few; they are the shortcuts under the hero. */
@@ -186,14 +171,6 @@ export function formatShortDate(value: string | null | undefined) {
 	const date = new Date(value)
 	if (Number.isNaN(date.getTime())) return ''
 	return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(date)
-}
-
-function pluralDay(value: number) {
-	return `${value} ${value === 1 ? 'day' : 'days'}`
-}
-
-export function formatCadence(intervalDays: number, daysSince: number) {
-	return `Usually every ${pluralDay(Math.max(1, Math.round(intervalDays)))} · last bought ${pluralDay(Math.max(0, Math.round(daysSince)))} ago`
 }
 
 function zonedParts(date: Date, timeZone: string) {
@@ -332,7 +309,6 @@ function buildUpNext(
 	baseLists: DashboardBaseListInput[],
 	listNames: Map<string, string>,
 	now: Date,
-	likelyNeeded: DashboardLikelyNeededInput[] = [],
 	sessions: DashboardActiveSessionInput[] = [],
 	currentUserId: string | null = null,
 ): UpNextItem[] {
@@ -387,23 +363,6 @@ function buildUpNext(
 		})
 	}
 
-	// The list with the most items whose usual interval has passed: what the household will need first.
-	if (likelyNeeded.length > 0) {
-		const byList = new Map<string, { id: string; name: string; count: number }>()
-		for (const item of likelyNeeded) {
-			const entry = byList.get(item.base_list.id) ?? { id: item.base_list.id, name: listNames.get(item.base_list.id) ?? item.base_list.name, count: 0 }
-			entry.count += 1
-			byList.set(item.base_list.id, entry)
-		}
-		const lowest = [...byList.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))[0]
-		items.push({
-			id: `list-running-low-${lowest.id}`,
-			kind: 'list-running-low',
-			title: `${lowest.name} is running low`,
-			detail: `${pluralize(lowest.count, 'item')} likely needed`,
-			href: `/base-lists/${lowest.id}/edit`,
-		})
-	}
 	const stale = findMostOverdueList(trips, baseLists, now)
 
 	if (stale) {
@@ -437,9 +396,6 @@ export function buildDashboardModel({
 	trips,
 	activeSession,
 	activeSessions,
-	likelyNeeded = [],
-	likelyNeededHasHistory = false,
-	likelyNeededReceiptCount = 0,
 	stores = [],
 	currentUserId = null,
 	now = new Date(),
@@ -464,19 +420,14 @@ export function buildDashboardModel({
 	const activeSessionIds = Object.fromEntries(sessions.map(session => [session.base_list_id, session.id]))
 
 	return {
-		getStarted: buildGetStarted(baseLists.length > 0, trips.some(trip => Boolean(trip.completed_at)), likelyNeededReceiptCount),
+		getStarted: buildGetStarted(baseLists.length > 0, trips.some(trip => Boolean(trip.completed_at)), tickets.filter(ticket => ticket.ocr_status === 'completed').length),
 		hasReceipts: tickets.length > 0,
 		activeSession: buildActiveSession(latestSession, listNames),
 		activeSessionIds,
 		otherSessionCount: Math.max(sessions.length - 1, 0),
 		lists: buildLists(baseLists, trips, listNames),
-		likelyNeeded: {
-			hasHistory: likelyNeededHasHistory,
-		receiptsCount: likelyNeededReceiptCount,
-			items: likelyNeeded.map(item => ({ ...item, cadence: formatCadence(item.interval_days, item.days_since) })),
-		},
 		storeVisits: buildStoreVisits(stores),
-		upNext: buildUpNext(tickets, trips, baseLists, listNames, now, likelyNeeded, sessions, currentUserId),
+		upNext: buildUpNext(tickets, trips, baseLists, listNames, now, sessions, currentUserId),
 		quickStart,
 		startTarget,
 		addItemsTarget,

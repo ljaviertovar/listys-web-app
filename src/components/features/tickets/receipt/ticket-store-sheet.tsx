@@ -49,7 +49,11 @@ export function TicketStoreSheet({ open, onOpenChange, rawName = null, allowNew 
 			open={open}
 			onOpenChange={next => !props.pending && onOpenChange(next)}
 			title={rawName ? 'Where was this?' : 'Which store?'}
-			description={rawName ? `We read “${suggestStoreName(rawName) || rawName}”. It doesn’t match any of your stores yet.` : allowNew ? 'Type the store’s name, or pick one of your stores.' : 'Pick the store this receipt belongs to.'}
+			description={rawName ? (
+				<>
+					We read <strong className='font-semibold text-foreground'>{suggestStoreName(rawName) || rawName}</strong>. It doesn’t match any of your stores yet.
+				</>
+			) : allowNew ? 'Type the store’s name, or pick one of your stores.' : 'Pick the store this receipt belongs to.'}
 			descriptionId={descriptionId}
 			testId={testId}
 			fit

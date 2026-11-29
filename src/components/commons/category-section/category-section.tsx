@@ -29,7 +29,7 @@ interface CategorySectionProps {
 	className?: string
 	icon?: ComponentProps<typeof CategoryHeading>['icon']
 	tone?: ComponentProps<typeof CategoryHeading>['tone']
-	description?: string
+	description?: ReactNode
 	/** `up` points the chevron up while the section is open, the way the receipt review draws it; the default points down. */
 	chevron?: 'down' | 'up'
 }

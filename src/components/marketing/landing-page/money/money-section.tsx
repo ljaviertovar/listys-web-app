@@ -26,7 +26,7 @@ const LIFT = 'rounded-4xl shadow-xl'
 export function MoneySection() {
 	return (
 		<SectionWrapper
-			id='prices'
+			id='spending'
 			testId='landing-money'
 		>
 			<div data-reveal>

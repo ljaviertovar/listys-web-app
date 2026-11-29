@@ -1,7 +1,7 @@
 # Listys documentation
 
 Listys helps users build reusable shopping lists from receipts, shop from those lists, and review purchase history. Its
-dashboard highlights likely-needed list items, known spending for the visitor's current month, and recent visits by store.
+dashboard highlights known spending for the visitor's current month and recent visits by store.
 This page is the documentation index and topic-ownership map. Requirements describe intended behavior;
 the implementation reference describes repository evidence. Neither establishes production readiness.
 

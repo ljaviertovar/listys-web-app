@@ -153,43 +153,6 @@ export async function getBaseLists() {
   return baseLists
 }
 
-export async function getLikelyNeededItems(limit: number) {
-	const { supabase, user } = await createAuthenticatedClient()
-	const [{ data, error }, { count: receiptsCount, error: countError }] = await Promise.all([
-		supabase.rpc('likely_needed_items', { p_limit: limit }),
-		supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('ocr_status', 'completed'),
-	])
-
-	if (error || countError) {
-		console.error('[likely-needed] could not load eligibility', { code: error?.code ?? countError?.code })
-    throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Could not load likely-needed items')
-  }
-
-  const rows = data ?? []
-	const receiptCount = receiptsCount ?? 0
-	const eligible = receiptCount >= 3
-	const hasHistory = receiptCount > 0
-	const items = (eligible ? rows : []).flatMap(row => {
-    if (
-      row.id === null || row.name === null || row.base_list_id === null || row.base_list_name === null ||
-      row.interval_days === null || row.days_since === null
-    ) return []
-
-    return [{
-      id: row.id,
-      name: row.name,
-      base_list: { id: row.base_list_id, name: row.base_list_name },
-      usual_store: row.usual_store_id && row.usual_store_name
-        ? { id: row.usual_store_id, name: row.usual_store_name }
-        : null,
-      interval_days: Number(row.interval_days),
-      days_since: Number(row.days_since),
-    }]
-  })
-
-	return { data: items, meta: { limit, has_history: hasHistory, receipts_count: receiptCount, eligible } }
-}
-
 export async function getBaseListsByGroup(groupId: string) {
   const { supabase, user } = await createAuthenticatedClient()
 
