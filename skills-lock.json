@@ -1,6 +1,12 @@
 {
   "version": 1,
   "skills": {
+    "build-app-design-system": {
+      "source": "ljaviertovar/my-super-agentsskills",
+      "sourceType": "github",
+      "skillPath": "skills/build-app-design-system/SKILL.md",
+      "computedHash": "654a51f8be84b4ca9d0c3bb83103a81a31148afd1e15aa93b2ece7b8e6a93ce3"
+    },
     "frontend-design": {
       "source": "anthropics/skills",
       "sourceType": "github",
