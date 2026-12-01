@@ -1,0 +1,18 @@
+{
+  "dsVersion": "1.2.3",
+  "generatedAt": "2026-12-01",
+  "destination": "claude-artifact",
+  "location": "https://claude.ai/artifact/KAkbbDaB5z8AjBz5g5zNZb",
+  "artifactVersion": "1796134269-54c0",
+  "designMd": "docs/design/DESIGN.md",
+  "ledger": {
+    "lastDsId": null,
+    "auditedAt": null,
+    "sourceRevision": "06a64a0",
+    "auditStatus": "never audited",
+    "resolved": []
+  },
+  "pending": [
+    { "kind": "mapping", "target": "Feedback", "change": "Alert destructive y success ya coinciden en código (src/components/ui/alert.tsx): bg-feedback-error-subtle con border-feedback-error/20, y border-feedback-success/20. Quitar 'pendiente de implementar' de los dos ajustes del usuario.", "at": "2026-12-01" }
+  ]
+}

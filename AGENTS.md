@@ -262,19 +262,12 @@ to re-verify before trusting the stylesheet.
 
 ### Design System (source of truth for UI)
 
-Read [docs/contributing/design-system-workflow.md](docs/contributing/design-system-workflow.md) **before** you create
-or change a UI component, style, token, theme or styled screen, and when the user asks for a design audit or to
-create or update the Design System. Do not load it for logic-only changes, tests, copy edits without styling, or
-non-UI code.
+The rules for reading the Design System, running its gate and following implementation plans are in
+[Design System (DS)](#design-system-ds) at the end of this file. Express the design through theme tokens in
+`src/app/globals.css` and variants in `src/components/ui/`, per "Styling" above.
 
-Minimum that applies even before you read it:
-
-- Match the Design System; do not invent colors, spacing, radii, type or variants. Express the design through theme
-  tokens in `src/app/globals.css` and variants in `src/components/ui/`, per "Styling" above.
-- After UI work, run the Design System gate (`/appds:gate <files>`) before reporting the task done, and never present
-  the work as DS-aligned if the gate did not run. The file above has the procedure.
-- Never edit `docs/design/design-system.html` or `docs/design/audit-findings/`; only the `build-app-design-system`
-  skill does.
+[docs/contributing/design-system-workflow.md](docs/contributing/design-system-workflow.md) still describes the retired
+HTML catalog. Where it disagrees with this file about the DS location or the procedure, this file wins.
 
 ### Component Reusability
 
@@ -464,8 +457,8 @@ The full structure and rules are defined in [docs/architecture/project-structure
   classes or static copy. Appearance is validated visually (below). A rendered-component test is justified only when
   the condition it checks maps to a gate consequence above, not for display logic alone.
 - For every component change that affects appearance, start the application locally and use Chrome DevTools to open
-  the browser and validate the rendered result against the proposed design (the relevant section of the Design System
-  HTML, when applicable). Capture screenshots at the relevant mobile
+  the browser and validate the rendered result against the proposed design (the relevant section of
+  `docs/design/DESIGN.md`, when applicable). Capture screenshots at the relevant mobile
   and desktop viewports; inspect the live HTML/DOM structure, applied classes, computed styles and element dimensions.
   Check typography, colours, spacing, alignment, sizing, responsive layout and relevant visual states. Fix discrepancies
   and repeat the visual check before finishing. Reading TSX or passing behavioral tests alone does not validate appearance.
@@ -503,9 +496,10 @@ The full tooling and delegation policy is defined in [docs/tooling-delegation.md
 - [docs/README.md](docs/README.md) is the documentation index and topic-ownership map.
 - [docs/contributing/CONTRIBUTING.md](docs/contributing/CONTRIBUTING.md) defines the human contribution and verification
   workflow.
-- [docs/design/design-system.html](docs/design/design-system.html) is the only source of truth for UI tokens, components,
-  patterns, and visual behavior. Older design documents remain historical references. `docs/design/audit-findings/` is
-  managed by the `build-app-design-system` skill (see "Design System").
+- The [Design System (DS)](#design-system-ds) is the only source of truth for UI tokens, components, patterns, and
+  visual behavior; [docs/design/DESIGN.md](docs/design/DESIGN.md) is its generated text version.
+  `docs/design/design-system.html` and other older design documents are historical references. `docs/design/DESIGN.md`,
+  `docs/design/ds-state.json` and `docs/design/audit-findings/` are managed by the `build-app-design-system` skill.
 - Keep this file authoritative for automated-contributor engineering constraints; link to canonical product,
   architecture, operational, and contribution documents instead of duplicating their requirements.
 - Update affected canonical documentation in the same change whenever governed behavior changes.
@@ -519,3 +513,22 @@ The full tooling and delegation policy is defined in [docs/tooling-delegation.md
 3. Implement end-to-end using the skills available.
 4. Run lint, typecheck, tests.
 5. Update docs if behavior changes.
+
+<!-- build-app-design-system:start — written by the build-app-design-system skill; edit the DS, not this block -->
+## Design System (DS)
+
+The DS at `https://claude.ai/artifact/KAkbbDaB5z8AjBz5g5zNZb` is the only source of truth for UI design. Every agent, Claude or not, reads `docs/design/DESIGN.md`, the text version of the DS: tokens with their classes, components with their variants, roles, rules and the user's decisions. Older design documents (a `DESIGN.md` without the `generator: build-app-design-system` marker, style guides, hand-made catalogs) are references at most. The skill `build-app-design-system` checks code against the DS; it never changes app code, and you never edit the DS or `docs/design/` yourself. If this file has an older design rule, the DS plan's Batch 0 repoints it here.
+
+### While you build UI
+Read `docs/design/DESIGN.md` before building or changing UI (to create a new component, follow its Guidelines). Use the DS tokens and existing components (look up only the ones you touch there); with a UI library, its components, variants, theme tokens and existing classes. No literals, arbitrary values (`p-[13px]`), invented classes or near-duplicate components; an off-scale design value snaps to the nearest existing step. Rules the user changed (the User decisions in `docs/design/DESIGN.md`, e.g. a smaller minimum target size) override the default rules. Never create tokens, classes, variants or theme entries unless the DS plan lists them as confirmed by the user. Same kind of element, same component and variant. Mobile first. A headless-based or fully custom component needs the user's go-ahead first. Don't call the skill during this work.
+
+### When the UI task is finished — the gate, once
+If the task created, changed or deleted UI components, styles, tokens or screen styling (not logic-only, tests or copy), run the gate **once, before reporting the task as done**, with every changed or deleted file: `/build-app-design-system gate <files>` (Claude Code; runs in a subagent) or `$build-app-design-system gate <files>` (Codex).
+- `PASS` → say "DS gate: PASS" plus any DS changes or warnings it lists.
+- `FAIL` → fix every issue (and trivial advisories) and run it again with the previous result; at most 3 rounds, then report what's left. Never edit the DS to make code pass.
+- `NEEDS DECISION` → stop and put the question and options in your final message.
+- `NOT RUN` → say so; never call the work DS-aligned. If no DS exists, suggest `/build-app-design-system init` / `$build-app-design-system init`; don't create it yourself.
+
+### Implementation plans
+Run the full skill (audit, update, verify) only when the user asks. When implementing `docs/design/audit-findings/implementation-plan.md`, follow its own instructions (Batch 0 first; only tick criteria and statuses; it says when to run verify). Never create or delete files in `docs/design/audit-findings/`.
+<!-- build-app-design-system:end -->
