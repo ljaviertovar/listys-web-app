@@ -4,8 +4,8 @@ import type { ComponentProps } from 'react'
 import { Button } from '@/components/ui/button'
 
 type ButtonLinkProps = Omit<ComponentProps<typeof Link>, 'className'> & {
-	/** `2xl` is the landing's 52px call to action; `xl` the 44px header action. */
-	size?: Extract<ComponentProps<typeof Button>['size'], 'lg' | 'xl' | '2xl'>
+	/** `2xl` is the landing's 52px call to action; `xl` the 44px header action and `touch` the same one on a phone. */
+	size?: Extract<ComponentProps<typeof Button>['size'], 'lg' | 'xl' | '2xl' | 'touch'>
 	variant?: 'solid' | 'ghost'
 	/** External layout only (width, margins). */
 	className?: string

@@ -4,61 +4,19 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { MonoLabel, SectionWrapper } from '../commons'
 import { TripRowMock, type TripRowMockData } from '../mockups'
 
+import { LANDING_RECEIPT_BAND } from '@/data/constants'
 import { cn } from '@/utils'
 
-type Pair = { raw: string; rawPrice: string; row: TripRowMockData }
+type Outcome = keyof typeof LANDING_RECEIPT_BAND.outcomes
+type Pair = { raw: string; rawPrice: string; outcome: Outcome; row: TripRowMockData }
 
+// Lines of the hero receipt, as the review step settles them: two matches the user confirmed or that Listys remembers, and a line
+// nothing on the list resembles, which is added as new with the name as printed.
 const PAIRS: Pair[] = [
-	{
-		raw: 'LCH 2PCT 4.0L',
-		rawPrice: '6.29',
-		row: {
-			quantity: 4,
-			unit: 'L',
-			name: '2% Milk',
-			note: 'Lactose-free preferred; regular is fine',
-			store: 'Market Fresh',
-			alsoAt: 'also at Walmart',
-			price: 6.29,
-		},
-	},
-	{
-		raw: 'CHRY TMTO 1KG',
-		rawPrice: '3.75',
-		row: {
-			quantity: 1,
-			unit: 'kg',
-			name: 'Cherry Tomatoes',
-			note: '',
-			store: 'Market Fresh',
-			price: 3.75,
-		},
-	},
-	{
-		raw: 'EGG FR RNG 12C',
-		rawPrice: '4.80',
-		row: {
-			quantity: 1,
-			unit: 'dozen',
-			name: 'Free-Range Eggs',
-			note: 'Brown eggs; check the shells are intact',
-			store: 'Market Fresh',
-			alsoAt: 'also at No Frills',
-			price: 4.8,
-		},
-	},
-	{
-		raw: 'CHK BRST BNL 1KG',
-		rawPrice: '12.30',
-		row: {
-			quantity: 1,
-			unit: 'kg',
-			name: 'Boneless Chicken Breast',
-			note: 'Skinless, it’s for Sunday’s stir-fry',
-			store: 'Market Fresh',
-			price: 12.3,
-		},
-	},
+	{ raw: 'ALMND MLK 1L', rawPrice: '4.50', outcome: 'confirmed', row: { quantity: 1, unit: 'L', name: 'Almond milk', store: 'Market Fresh', price: 4.5 } },
+	{ raw: 'EGG FR RNG 12C', rawPrice: '4.80', outcome: 'remembered', row: { quantity: 12, unit: 'unit', name: 'Free-range eggs', store: 'Market Fresh', price: 4.8 } },
+	{ raw: 'CHRY TMTO 1KG', rawPrice: '3.75', outcome: 'confirmed', row: { quantity: 1, unit: 'kg', name: 'Cherry Tomatoes', store: 'Market Fresh', price: 3.75 } },
+	{ raw: 'CHK BRST BNL 1KG', rawPrice: '12.30', outcome: 'added', row: { quantity: 1, unit: 'kg', name: 'Chk Brst Bnl 1kg', store: 'Market Fresh', price: 12.3 } },
 ]
 
 const PAIR_COLUMNS = 'md:grid-cols-[minmax(0,1fr)_34px_minmax(0,1.15fr)]'
@@ -72,25 +30,23 @@ export function ReceiptBandSection() {
 			rhythm='band'
 			className="relative isolate overflow-hidden bg-[url('/images/landing/receipts-are-written-mobile.webp')] bg-cover bg-top before:absolute before:inset-0 before:z-0 before:content-[''] md:bg-none md:before:bg-[url('/images/landing/receipts-are-written.webp')] md:before:bg-cover md:before:bg-center"
 		>
-			<div className='relative z-10 grid gap-[26px] md:gap-11 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)] lg:items-center lg:gap-18 [&>*]:min-w-0'>
+			<div className='relative z-10 grid gap-6.5 md:gap-11 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)] lg:items-center lg:gap-18 [&>*]:min-w-0'>
 				<div data-reveal>
-					<h2 className='text-[34px] leading-[0.98] font-extrabold tracking-[-0.045em] text-white md:text-[clamp(34px,4.4vw,58px)]'>
-						Receipts are written for the till.{' '}
-						<em className='text-inverse-action not-italic'>Your list is written for you.</em>
+					<h2 className='text-[34px] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance text-white md:text-[clamp(34px,4.4vw,58px)]'>
+						<span className='text-night-muted'>{LANDING_RECEIPT_BAND.title.till}</span> {LANDING_RECEIPT_BAND.title.you}
 					</h2>
-					<p className='mt-4 max-w-[30em] text-base leading-relaxed md:mt-[22px] md:text-lg'>
-						Listys reads each printed line into a name, a quantity and a price, and matches it to what is already on
-						your list.
+					<p className='mt-4 max-w-[30em] text-base leading-relaxed md:mt-5.5 md:text-lg'>
+						{LANDING_RECEIPT_BAND.body}
 					</p>
 				</div>
 				<div data-reveal>
 					<div className={cn('mb-3 hidden gap-x-3', PAIR_COLUMNS, 'md:grid')}>
-						<MonoLabel tone='on-dark-muted'>On the receipt</MonoLabel>
+						<MonoLabel tone='on-dark-muted'>{LANDING_RECEIPT_BAND.columns.receipt}</MonoLabel>
 						<MonoLabel
 							tone='on-dark-muted'
 							className='col-start-3'
 						>
-							In your list
+							{LANDING_RECEIPT_BAND.columns.list}
 						</MonoLabel>
 					</div>
 					<div
@@ -107,23 +63,24 @@ export function ReceiptBandSection() {
 									index === PAIRS.length - 1 && 'max-md:hidden',
 								)}
 							>
-								<div className='flex justify-between gap-3.5 rounded-t-xl border border-b-0 border-dashed border-night-line px-3.5 py-[11px] font-mono text-[12.5px] tracking-[0.03em] text-night-text transition-colors group-hover/pair:border-sky-400 group-hover/pair:text-white md:rounded-xl md:border-b md:px-4 md:py-3.5 md:text-[13.5px]'>
+								<div className='flex justify-between gap-3.5 rounded-t-xl border border-b-0 border-dashed border-night-line px-3.5 py-2.75 font-mono text-xs tracking-wider text-night-text md:rounded-xl md:border-b md:px-4 md:py-3.5 md:text-sm'>
 									<span className='min-w-0 truncate'>{pair.raw}</span>
 									<span>{pair.rawPrice}</span>
 								</div>
-								<span className='hidden justify-center text-night-muted/60 transition-[color,transform] duration-200 group-hover/pair:translate-x-[3px] group-hover/pair:text-sky-400 md:flex'>
+								<span className='hidden justify-center text-night-muted/60 md:flex'>
 									<HugeiconsIcon
 										icon={ArrowRight02Icon}
 										strokeWidth={1.8}
-										className='size-[22px]'
+										className='size-5.5'
 									/>
 								</span>
-								<div className='overflow-hidden rounded-b-[14px] bg-card text-card-foreground shadow-lg md:rounded-[14px]'>
+								<div className='overflow-hidden rounded-b-xl bg-card text-card-foreground shadow-lg md:rounded-xl'>
 									<TripRowMock
 										{...pair.row}
 										checkbox='none'
 										testId={`landing-receipt-band-row-${index}`}
 									/>
+									<p className='border-t border-border px-3.5 py-1.5 text-xs text-muted-foreground'>{LANDING_RECEIPT_BAND.outcomes[pair.outcome]}</p>
 								</div>
 							</div>
 						))}
@@ -136,9 +93,9 @@ export function ReceiptBandSection() {
 							icon={CheckmarkCircle02Icon}
 							strokeWidth={1.8}
 							aria-hidden='true'
-							className='size-[18px] shrink-0 text-green-400'
+							className='size-4.5 shrink-0 text-feedback-success'
 						/>
-						9 items added to “Pantry” · 3 were already there
+						{LANDING_RECEIPT_BAND.result}
 					</p>
 				</div>
 			</div>

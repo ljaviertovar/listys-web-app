@@ -1,4 +1,5 @@
-import { ArrowDown01Icon, ArrowLeft01Icon, ArrowUp01Icon, ShoppingBag03Icon, Tick02Icon, Upload06Icon } from '@hugeicons/core-free-icons'
+import { ArrowDown01Icon, ArrowLeft01Icon, ArrowUp01Icon, ShoppingBag03Icon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { ScanTextIcon } from '@hugeicons/core-free-icons-v4'
 import { HugeiconsIcon } from '@hugeicons/react'
 
 import { ActiveShoppingBadge } from '@/components/app/active-session'
@@ -12,7 +13,7 @@ import { cn } from '@/utils'
 import { ItemsPanel, TripRowMock, type TripRowMockData } from './trip-row-mock'
 
 const PRODUCE: TripRowMockData[] = [
-	{ quantity: 1, unit: 'box', name: 'Organic strawberries', store: 'Market Fresh', price: 5.99 },
+	{ quantity: 1, unit: 'box', name: 'Strawberries', store: 'Market Fresh', price: 5.99 },
 	{
 		quantity: 3,
 		unit: 'unit',
@@ -39,16 +40,16 @@ export function HeroPhone() {
 	return (
 		<div
 			data-testid='landing-hero-phone'
-			className='relative h-[656px] w-[320px] max-w-[calc(100vw-32px)] rounded-[40px] bg-night-raised p-1.5 shadow-2xl ring-1 ring-black/20 before:absolute before:top-[15px] before:left-1/2 before:z-30 before:h-[25px] before:w-[86px] before:-translate-x-1/2 before:rounded-full before:bg-night'
+			className='relative h-164 w-84 max-w-[calc(100vw-32px)] rounded-[40px] bg-night-raised p-1.5 shadow-2xl ring-1 ring-black/20 before:absolute before:top-3.75 before:left-1/2 before:z-30 before:h-6.25 before:w-21.5 before:-translate-x-1/2 before:rounded-full before:bg-night'
 		>
 			<div className='flex h-full flex-col overflow-hidden rounded-[34px] bg-muted font-sans text-foreground'>
-				<div className='flex items-center justify-between px-[22px] pt-[13px] pb-1.5 text-xs font-bold'>
+				<div className='flex items-center justify-between px-5.5 pt-3.25 pb-1.5 text-xs font-bold'>
 					<span>9:41</span>
 					<span className='flex items-end gap-0.5'>
 						{[4, 6.5, 9, 12].map(height => (
 							<span
 								key={height}
-								className='w-[3px] rounded-[1px] bg-current'
+								className='w-0.75 rounded-xs bg-current'
 								style={{ height }}
 							/>
 						))}
@@ -59,14 +60,14 @@ export function HeroPhone() {
 						<LogoMark />
 						Listys
 					</span>
-					<span className='flex size-[30px] items-center justify-center rounded-full bg-linear-135 from-paper-text to-paper-muted text-[11px] font-bold text-white'>
+					<span className='flex size-7.5 items-center justify-center rounded-full bg-linear-135 from-paper-text to-paper-muted text-xs font-bold text-white'>
 						JT
 					</span>
 				</div>
 
 				<div className='relative flex flex-1 flex-col gap-2.5 overflow-hidden px-3 pt-3.5 after:absolute after:inset-x-0 after:bottom-0 after:z-10 after:h-10 after:bg-linear-to-b after:from-transparent after:to-muted after:to-80%'>
 					<div className='flex flex-col gap-1.5'>
-						<span className='flex items-center gap-1.5 text-[13px] font-medium text-secondary-foreground'>
+						<span className='flex items-center gap-1.5 text-sm font-medium text-secondary-foreground'>
 							<HugeiconsIcon
 								icon={ArrowLeft01Icon}
 								strokeWidth={1.8}
@@ -81,14 +82,14 @@ export function HeroPhone() {
 								size='stat'
 								testId='landing-hero-phone-trip-icon'
 							/>
-							<b className='min-w-0 flex-1 font-display text-[22px] leading-7 font-bold tracking-tight'>Pantry</b>
+							<b className='min-w-0 flex-1 font-display text-xl leading-7 font-bold tracking-tight'>Pantry</b>
 							<ActiveShoppingBadge className='mt-1' />
 						</div>
-						<div className='flex items-center justify-between text-[13px] text-muted-foreground'>
+						<div className='flex items-center justify-between text-sm text-muted-foreground'>
 							<span>
 								<b className='font-mono text-sm font-medium text-foreground'>12</b> items
 							</span>
-							<span className='inline-flex items-center gap-1 text-[11.5px] font-semibold'>
+							<span className='inline-flex items-center gap-1 text-xs font-semibold'>
 								<HugeiconsIcon
 									icon={Tick02Icon}
 									strokeWidth={2}
@@ -113,7 +114,7 @@ export function HeroPhone() {
 						size='list'
 						className='shrink-0'
 					>
-						<span className='-mb-1 flex h-8 items-center justify-center gap-1.5 text-[13px] font-semibold text-secondary-foreground'>
+						<span className='-mb-1 flex h-8 items-center justify-center gap-1.5 text-sm font-semibold text-secondary-foreground'>
 							<HugeiconsIcon
 								icon={ArrowUp01Icon}
 								strokeWidth={1.8}
@@ -153,14 +154,14 @@ export function HeroPhone() {
 						current
 					/>
 					<span className='flex flex-col items-center'>
-						<span className='-mt-[17px] flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md'>
+						<span className='-mt-4.25 flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md'>
 							<HugeiconsIcon
-								icon={Upload06Icon}
-								strokeWidth={1.5}
-								className='size-[18px]'
+								icon={ScanTextIcon}
+								strokeWidth={1.8}
+								className='size-4.5'
 							/>
 						</span>
-						<span className='mt-[7px] text-[10px] leading-snug font-medium text-muted-foreground'>Upload</span>
+						<span className='mt-1.75 text-xs leading-snug font-medium text-muted-foreground'>Scan</span>
 					</span>
 					<PhoneTab item={receipts} />
 					<PhoneTab
@@ -224,7 +225,7 @@ function PhoneTab({ item, current = false, dot = false }: PhoneTabProps) {
 	return (
 		<span
 			className={cn(
-				'flex min-h-12 flex-col items-center gap-1 rounded-xl pt-1.5 text-[10px] leading-none',
+				'flex min-h-12 flex-col items-center gap-1 rounded-xl pt-1.5 text-xs leading-none',
 				current ? 'bg-entity-list font-semibold text-entity-list-on' : 'font-medium text-muted-foreground',
 			)}
 		>

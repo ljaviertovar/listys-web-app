@@ -16,8 +16,8 @@ const SURFACES = {
 } as const
 
 const RHYTHM = {
-	default: 'py-[52px] md:py-[88px] lg:py-32',
-	band: 'py-[52px] md:py-[84px] lg:py-30',
+	default: 'py-13 md:py-22 lg:py-32',
+	band: 'py-13 md:py-21 lg:py-30',
 	none: '',
 } as const
 
@@ -27,7 +27,7 @@ type Props = {
 	testId: string
 	surface?: keyof typeof SURFACES
 	rhythm?: keyof typeof RHYTHM
-	/** `false` when the section draws its own full-bleed content (the shared-lists photo). */
+	/** `false` when the section draws its own full-bleed content (the how-it-works carousel). */
 	contained?: boolean
 	/** External layout only (overflow, placement). */
 	className?: string
@@ -48,7 +48,7 @@ export function SectionWrapper({
 		<section
 			id={id}
 			data-testid={testId}
-			className={cn('scroll-mt-16', SURFACES[surface], RHYTHM[rhythm], className)}
+			className={cn('scroll-mt-14 md:scroll-mt-17', SURFACES[surface], RHYTHM[rhythm], className)}
 		>
 			{contained ? <Shell testId={`${testId}-shell`}>{children}</Shell> : children}
 		</section>

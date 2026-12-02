@@ -1,4 +1,4 @@
-import { Footer, Header } from '@/components/marketing'
+import { Footer, Header, SkipLink } from '@/components/marketing'
 
 import './marketing.css'
 
@@ -9,11 +9,13 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 			data-testid='marketing-root'
 			className='paper-grain flex min-h-screen flex-col overflow-x-clip bg-paper font-sans text-base leading-normal text-paper-text selection:bg-primary selection:text-primary-foreground'
 		>
+			<SkipLink />
 			<Header />
 
 			<main
 				id='main-container'
 				data-testid='main-container'
+				tabIndex={-1}
 				className='flex-1'
 			>
 				{children}

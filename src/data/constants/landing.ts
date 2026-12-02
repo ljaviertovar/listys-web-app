@@ -1,185 +1,229 @@
 /**
- * Every string of the public landing page (`/`). Components only lay this copy out, so a Spanish switch replaces this
- * file and touches no layout. Product facts here must match PRODUCT.md: a finished trip always saves into its list,
- * sign-in is Google or email, there is one free account.
+ * The copy of the public landing page (`/`). Components only lay these strings out, so a Spanish switch replaces this
+ * file and touches no layout. Product facts here must match PRODUCT.md: sign-in is Google or email, there is one free
+ * account, and Listys never predicts what is running out (the user checks it).
+ *
+ * Not here: the fixture data of the product pictures (item names, stores, prices) in `landing-page/mockups` and the
+ * strings the app's own components draw inside them.
  */
 
 export const LANDING_CTA = {
-	label: 'Create free account',
+	label: 'Create Free Account',
+	/** The header on a phone, where the full label does not fit next to the brand and "Sign In". */
+	shortLabel: 'Create Account',
 	href: '/auth/signup',
 }
 
+export const LANDING_HEADER = {
+	navLabel: 'Sections',
+	signIn: 'Sign In',
+	skip: 'Skip to Content',
+}
+
 export const LANDING_HERO = {
-	title: 'Never write the same shopping list twice.',
-	body: 'Photograph a receipt you already have. Listys reads the items so you can review them and choose what to add to a reusable list.',
-	trust: ['Free, no paid tier', 'No credit card', 'You review every line before it saves'],
-	receiptCaption: 'Market Fresh · 12 items · 5 categories',
-	phoneSummary:
-		'A phone showing the twelve items from that receipt as a shopping list in progress, three of twelve collected, shared with two other people.',
+	eyebrow: ['Receipt → list', 'No. 0001', 'Free'] as const,
+	/** The last word is printed struck through. */
+	title: { lead: 'Never write the same shopping list', struck: 'twice.' },
+	body: 'Photograph a receipt you already have. Listys reads the items so you can review them and choose what to add to a reusable list. Over time, your own receipts also show what the month costs and where each item cost you less.',
+	howLink: 'See How It Works',
+	tally: [
+		{ term: 'Credit card', value: 'Not needed' },
+		{ term: 'Prices', value: 'From your own receipts' },
+		{ term: 'Account', value: 'Free, no paid tier' },
+	],
+	tallyTotal: { term: 'Items added without your review', value: '0' },
+	/** The same facts packed into the phone's 2×2 strip. */
+	tallyCompact: [
+		{ term: 'Credit card', value: 'Not needed' },
+		{ term: 'Prices', value: 'Your receipts' },
+		{ term: 'Account', value: 'Free' },
+		{ term: 'Added without your review', value: '0 items' },
+	],
+	pictureSummary: 'A phone showing the twelve items from that receipt as a shopping trip in progress, three of twelve collected.',
+}
+
+export const LANDING_RECEIPT_BAND = {
+	title: { till: 'Receipts are written for the till.', you: 'Your list is written for you.' },
+	body: 'Listys reads each printed line into a name, a quantity and a price. A line that looks like something already on your list is suggested as a match; you confirm it, and Listys remembers the link for the next receipt.',
+	columns: { receipt: 'On the receipt · Example', list: 'In your list' },
+	result: '9 items added to “Pantry” · 3 were already there',
+	/** What the review step did with each line of the example. */
+	outcomes: {
+		confirmed: 'Match suggested, confirmed by you',
+		remembered: 'Linked before, remembered',
+		added: 'Nothing similar on your list: added as new, name as printed',
+	},
+}
+
+export const LANDING_MONEY = {
+	title: 'Know what it costs, and where it costs less.',
+	body: 'Every receipt you keep is also a price list. Listys adds them up into what each month costs, where the money goes, and which store sold you each item for less.',
+	learns: [
+		{
+			mark: '%',
+			title: 'Where it is cheaper',
+			text: 'Each item keeps the last price at every store you bought it, per unit too, and marks the cheapest.',
+		},
+		{
+			mark: '∑',
+			title: 'What a month costs',
+			text: 'Spend by store and by category, with the change from the month before and the average receipt.',
+		},
+		{
+			mark: '↻',
+			title: 'How you shop',
+			text: 'How many times you bought an item, the days between trips and the last time, so habits show up on their own.',
+		},
+	],
+	footnote: 'Nothing is scraped or guessed: the more receipts you keep, the sharper it gets.',
+	itemCaption: 'On every item',
+	dashboardCaption: 'On the dashboard',
+	stamp: { above: 'Same dozen', value: '$0.51 less', below: 'at No Frills' },
+	ctaNote: 'No card · No paid tier',
+}
+
+export const LANDING_MEMORY = {
+	title: 'Every trip starts where the last one left off.',
+	body: 'There is nothing to set up and no number of trips to reach. Each receipt and each finished trip adds to the list, so every shop starts closer to done than the one before.',
+	learns: [
+		{ mark: '#', title: 'Your items, in your words', text: 'Clean names, quantities and your notes stay on each item, trip after trip.' },
+		{
+			mark: '!',
+			title: 'You mark what is running out',
+			text: 'Check items on the list as they run out. The next trip takes just those, and says what it includes before it starts.',
+		},
+		{ mark: '↺', title: 'Every trip, kept', text: 'Finished trips stay in history, so nothing you bought gets lost.' },
+	],
+	compare: {
+		switchLabel: 'Compare trips',
+		summary:
+			'The Pantry list after its first receipt, with four items and their average prices. A few receipts later, each item shows its usual store and, on three of them, a note the person wrote; almond milk and eggs are checked, so the next trip takes those two.',
+		first: { label: 'Trip 1', caption: 'After the first receipt', count: '4 items' },
+		later: { label: 'Next trip', caption: 'Same list, a few receipts later', count: '2 to buy' },
+		groupCount: '4 items',
+		bar: { label: 'Checked items', count: '2', toBuy: 'to buy', detail: 'The next trip takes only these', action: 'Start Shopping' },
+	},
 }
 
 export const LANDING_HOW_IT_WORKS = {
-	title: 'Photograph a receipt. Shop from the list. Repeat.',
-	body: 'The receipt is how the list gets fed. The list is what you actually use.',
+	title: 'Three steps the first time. After that, mostly the third.',
+	body: 'The receipt is how the list gets fed. The list is what you actually use in the store.',
+	swipeHint: '3 steps · Swipe for review →',
+	stepLabel: 'Step',
 	steps: [
 		{
-			num: '01',
+			number: '01',
+			verb: 'Read',
 			title: 'Photograph the receipt',
-			body: 'Up to five photos in one upload: the receipt in your pocket, the one that has been in a drawer for a month. Listys reads them in the background, and the store comes from the receipt header, so there is nothing to type.',
-			fact: '1–5 photos per upload',
+			text: 'Up to five photos in one upload. Listys reads them in the background, and the store name comes from the receipt itself.',
+			footTerm: 'Photos',
+			footValue: '1–5 / upload',
 			image: {
 				src: '/images/landing/step-01.webp',
 				alt: 'A shopper photographing a grocery receipt with the Listys upload screen open on their phone.',
 			},
 		},
 		{
-			num: '02',
-			title: 'Review every line, then keep it',
-			body: 'Nothing is saved until you confirm. Every line opens for editing: fix a name, a quantity or a price, or drop it. Repeats merge by name, and a line printed differently can be linked to an item you already have.',
-			fact: 'LECHE 2% 4L → 2% Milk 4L · linked',
+			number: '02',
+			verb: 'Review',
+			title: 'Confirm each match, then keep it',
+			text: 'Listys compares each line with your list and suggests a match when one looks right. Confirm it, choose another item, or add the line as new. Nothing joins the list until you tap Add or Update.',
+			footTerm: 'Saved unreviewed',
+			footValue: '0 lines',
 			image: {
 				src: '/images/landing/step-02.webp',
 				alt: 'A shopper reviewing the items Listys read from a receipt, next to the paper receipt on a kitchen counter.',
 			},
 		},
 		{
-			num: '03',
+			number: '03',
+			verb: 'Shop',
 			title: 'Shop it, and the list learns',
-			body: 'A trip is a copy of the list, so the original stays intact whatever happens in the store. Finishing the trip saves what you checked into the list, and the next one opens with what your household buys most at the top.',
-			fact: 'Every finished trip updates the list',
+			text: 'A trip is a copy of the list, so the original stays intact. Finishing the trip saves what you checked back into the list.',
+			footTerm: 'Every finished trip',
+			footValue: 'Updates the list',
 			image: {
 				src: '/images/landing/step-03.webp',
-				alt: 'A shopper checking items off a Listys shopping session while pushing a cart through the store.',
+				alt: 'A shopper checking items off a Listys shopping trip while pushing a cart through the store.',
 			},
 		},
 	],
-}
-
-export type MemoryRow = { chip: string; name: string; meta?: string }
-
-export const LANDING_MEMORY = {
-	title: 'A list that remembers what you buy.',
-	body: 'There is nothing to set up. Each receipt and each finished trip adds to the list, so the next shop starts closer to done.',
-	before: {
-		label: 'Trip 1',
-		title: 'Pantry',
-		meta: 'first receipt · as printed',
-		rows: [
-			{ chip: '1 box', name: 'Organic strawberries' },
-			{ chip: '1 L', name: 'Almond milk' },
-			{ chip: '1 unit', name: 'Sourdough bread' },
-			{ chip: '3 unit', name: 'Avocados' },
-			{ chip: '500 g', name: 'Greek yogurt' },
-			{ chip: '12 unit', name: 'Free-range eggs' },
-		] satisfies MemoryRow[],
-	},
-	after: {
-		label: 'Trip 5',
-		title: 'Pantry',
-		meta: 'most bought first',
-		rows: [
-			{ chip: '1 L', name: 'Almond milk', meta: 'bought 5× · last Jun 21 · $4.50 avg' },
-			{ chip: '12 unit', name: 'Free-range eggs', meta: 'bought 5× · last Jun 21 · $4.80 avg' },
-			{ chip: '1 box', name: 'Organic strawberries', meta: 'bought 4× · last Jun 21 · $5.99 avg' },
-			{ chip: '1 unit', name: 'Sourdough bread', meta: 'bought 4× · last Jun 14 · $5.25 avg' },
-			{ chip: '500 g', name: 'Greek yogurt', meta: 'bought 3× · last Jun 07 · $6.50 avg' },
-			{ chip: '3 unit', name: 'Avocados', meta: 'bought 2× · last May 24 · $4.99 avg' },
-		] satisfies MemoryRow[],
-		estimate: 'est. $32.03',
-		estimateNote: 'covers 6 of 6 items',
-	},
-	facts: [
-		'Every list on one screen',
-		'Every trip kept in history',
-		'Prices compared by store once two receipts agree',
-	],
+	upload: { store: 'Market Fresh', detail: '1 photo · 9 Nov', status: 'Reading' },
 }
 
 export const LANDING_SHARED = {
 	title: 'Two of you, one list, at the same time.',
-	bannerShort: 'Noah is in the aisle. Maya is at home, and sees each check the moment he taps it.',
-	bannerLong:
-		'Noah is in the aisle. Maya is at home. The moment he checks something off, it is checked for her, and for anyone else on the list.',
-	bannerAlt: 'Two shoppers, one at a kitchen counter and one in a grocery aisle, both looking at their phones.',
-	body: 'Share a list with the people you shop for. Each item shows who added it and who picked it up, so nobody comes home with two of anything.',
-	members: 'Maya, Noah and Ava share this list',
-	device: {
-		label: 'Noah · in the aisle',
-		listTitle: 'Weekly household',
-		progress: '4 of 9 items checked',
-		status: 'Shopping',
-	},
-	presence: {
-		who: 'Maya · at home',
-		what: 'Sees almond milk checked',
-		when: 'now',
-		status: 'Synced',
-	},
+	body: 'Share a list with the people you shop for. Everyone on it sees the same trip, and a check on one phone shows up on the others.',
+	photoAlt: 'Two shoppers checking their phones while sharing a grocery list.',
+	syncSummary: 'Noah checks almond milk, and it shows as checked on Maya’s phone.',
+	noah: { who: 'Noah · in the aisle', name: 'Noah' },
+	maya: { who: 'Maya · at home' },
+	arrivedCheck: (name: string) => `Checked by ${name} · now`,
+	offline: { title: 'Signal drops in the store?', text: 'Your checks wait on the phone and save when it reconnects.' },
 }
 
+// Only what no section above already answers: the receipts that work, life without receipts, and where the photos go.
 export const LANDING_FAQ = {
 	title: 'Before you create an account',
 	body: 'The things worth knowing before you hand over an email address.',
+	sheetTitle: 'Questions',
+	count: (total: number) => `${total} items`,
+	/** The receipt's line code: Q1, Q2, … */
+	itemPrefix: 'Q',
 	items: [
-		{
-			question: 'Do I have to retype my list every week?',
-			answer:
-				'No. The items from a receipt go into a reusable base list once you have reviewed them. Every trip starts from that list, and finishing a trip saves what you checked back into it.',
-		},
-		{
-			question: 'What happens when the scan gets something wrong?',
-			answer:
-				'You fix it before it counts. Every extracted line opens for editing: change the name, the quantity or the price, or remove the line. Nothing is saved until you confirm.',
-		},
 		{
 			question: 'Which receipts work?',
 			answer:
-				'Printed receipts from any store. Upload one to five photos at a time; a flat, well-lit photo reads best. The store name is read from the receipt itself.',
+				'Photos of printed receipts, as JPEG or PNG, up to ten megabytes each and up to five per receipt. A flat, well-lit photo of the whole receipt reads best, and the store name is read from the receipt itself.',
+		},
+		{
+			question: 'Do PDF or email receipts work?',
+			answer: 'Not yet. Listys reads photos of printed receipts. For an email or PDF receipt, a screenshot saved as JPEG or PNG is the closest option.',
+		},
+		{
+			question: 'Is my spending shared with my household?',
+			answer:
+				'No. Spending totals and price comparisons come from the receipts you upload and stay with your account. A list you share, and its trips, are visible to everyone on it.',
+		},
+		{
+			question: 'Can I use it without receipts?',
+			answer:
+				'Yes. Type items into a list and shop from it like any list. Prices, the cheapest store and your spending come only from receipts, so those fill in once you add some.',
 		},
 		{
 			question: 'What happens to my receipt photos?',
 			answer:
-				'They are kept in private storage tied to your account and opened only through short-lived links. Deleting a receipt deletes its photos.',
-		},
-		{
-			question: 'What is a shopping session?',
-			answer:
-				'A copy of a list, made for one trip. Check items off as you walk the aisles while the original list stays as it was. When you finish, the items you checked are saved into the list, so the next trip starts better ordered.',
-		},
-		{
-			question: 'Can my household share a list?',
-			answer:
-				'Yes. Share a base list with its invite link. Everyone on it sees the same list and the trip started from it, with each check as it happens. If the signal drops in the store, your checks stay on the phone and sync when it reconnects.',
-		},
-		{
-			question: 'What does it cost?',
-			answer: 'Nothing. One free account, with everything on this page in it. No paid tier and no card at sign-up.',
+				'They are kept in private storage tied to your account and opened only through short-lived links. To read a receipt, its images are processed by an AI service, Google Gemini or OpenAI. Deleting a receipt also deletes its photos.',
 		},
 	],
 }
 
 export const LANDING_GET_STARTED = {
+	priceLabel: 'What Listys costs',
+	price: { whole: '$0', cents: '00', spoken: '$0.00' },
+	priceNote: 'Not a trial · No card · No paid tier',
 	title: 'Start with the receipt in your pocket.',
-	body: 'Create a free account, photograph a receipt, review the lines, and keep them as a list you will use again.',
-	signIn: 'Google or email sign-in · no credit card',
-	slip: {
-		shop: 'LISTYS',
-		meta: 'YOUR FIRST LIST',
-		lines: [
-			['ACCOUNT', '0.00'],
-			['RECEIPTS · 1–5 PER UPLOAD', '0.00'],
-			['REVIEW EVERY LINE', '0.00'],
-			['SHARED LISTS', '0.00'],
-		] as [string, string][],
-		total: '0.00',
-		footer: 'NO PAID TIER',
-	},
+	body: 'One receipt is enough to start a list. Every receipt after it makes the list, and its prices, sharper.',
+	signIn: 'Google or email sign-in',
+	consent: 'By creating an account you accept the',
+	and: 'and',
+	legal: [
+		{ label: 'Terms', href: '/terms' },
+		{ label: 'Privacy Policy', href: '/privacy' },
+	],
+	image: { src: '/images/landing/cta-create-acc.webp', alt: 'A shopper tucking a grocery receipt into a pocket.' },
 }
 
 export const LANDING_FOOTER = {
-	tagline: 'Turn a receipt into a list your household will actually reuse.',
-	social: [
-		{ label: 'GitHub', href: 'https://github.com/ljaviertovar' },
-		{ label: 'X (Twitter)', href: 'https://x.com/ljaviertovar' },
+	navLabel: 'Footer',
+	sectionsTitle: 'Explore',
+	legalLabel: 'Legal',
+	thanks: 'Thank you!',
+	legal: [
+		{ label: 'Privacy', href: '/privacy' },
+		{ label: 'Terms', href: '/terms' },
 	],
+	tagline: 'Turn a receipt into a list your household will actually reuse.',
+	builtBy: 'Built by',
+	author: { label: 'ljaviertovar.dev', href: 'https://www.ljaviertovar.dev/' },
 }

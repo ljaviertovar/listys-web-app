@@ -1,117 +1,108 @@
-import { CheckmarkCircle02Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
 import Image from 'next/image'
 
-import { MonoLabel, SectionWrapper, Shell } from '../commons'
+import { LANDING_SHARED } from '@/data/constants'
+
+import { MonoLabel, SectionHead, SectionWrapper } from '../commons'
 import { SharedTripMock } from '../mockups'
 
-/** 04 — Shared lists: a full-bleed photo with the headline, then two phones of the same household showing the same trip. */
+/**
+ * 04 — Shared lists: the head, one contained photo, then each person's phone under that person. Maya, at home, is on the
+ * left of the photo and Noah, in the aisle, on the right; on a phone the order tells cause before effect.
+ */
 export function SharedListsShowcaseSection() {
 	return (
 		<SectionWrapper
 			id='shared-lists'
 			testId='landing-shared-lists'
-			rhythm='none'
-			contained={false}
-			className='pb-11 md:pb-[72px] lg:pb-22'
 		>
-			<div className='relative aspect-4/5 overflow-hidden md:aspect-auto md:h-[clamp(380px,48vw,620px)]'>
+			<div data-reveal>
+				<SectionHead
+					title={LANDING_SHARED.title}
+					description={LANDING_SHARED.body}
+					testId='landing-shared-lists-head'
+				/>
+			</div>
+			<div
+				data-reveal
+				className='relative aspect-4/5 overflow-hidden rounded-2xl md:aspect-2/1'
+			>
 				<Image
 					src='/images/landing/shared-lists-mobile.webp'
-					alt='Two shoppers checking their phones while sharing a grocery list.'
+					alt={LANDING_SHARED.photoAlt}
 					fill
 					sizes='100vw'
 					className='object-cover object-center md:hidden'
 				/>
 				<Image
 					src='/images/landing/shared-lists-desktop.webp'
-					alt='Two shoppers checking their phones while sharing a grocery list.'
+					alt={LANDING_SHARED.photoAlt}
 					fill
-					sizes='100vw'
+					sizes='(min-width: 1200px) 1136px, 100vw'
 					className='hidden object-cover object-top md:block'
 				/>
-				<div className='absolute inset-0 bg-linear-to-b from-night/10 via-transparent via-35% to-night/88 max-md:from-transparent max-md:via-40%' />
-				<Shell
-					testId='landing-shared-lists-caption'
-					className='absolute inset-x-0 bottom-0 z-10 pb-[58px] md:pb-[132px]'
-				>
-					<MonoLabel tone='on-photo'>04 — Shared lists</MonoLabel>
-					<h2 className='mt-2.5 max-w-[13ch] text-4xl leading-[0.96] font-extrabold tracking-[-0.045em] text-white md:mt-3 md:text-[clamp(36px,5vw,68px)]'>
-						Two of you, one list, at the same time.
-					</h2>
-				</Shell>
 			</div>
-			<Shell testId='landing-shared-lists-shell'>
-				<div className='relative z-10 -mt-[30px] grid gap-0 md:-mt-24 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)] md:items-start md:gap-[22px] [&>*]:min-w-0'>
-					<Device
-						who='Noah · in the aisle'
-						overPhoto
-						testId='landing-shared-noah'
-					/>
-					<p className='my-3 ml-[18px] flex min-h-11 items-center gap-2.5 border-l-2 border-dashed border-paper-line pl-4 text-sm text-paper-text md:hidden'>
-						<HugeiconsIcon
-							icon={CheckmarkCircle02Icon}
-							strokeWidth={1.8}
-							aria-hidden='true'
-							className='size-[18px] shrink-0 text-feedback-success'
-						/>
-						Almond milk checked by Noah shows on Maya’s phone
-					</p>
-					<Device
-						who='Maya · at home'
-						testId='landing-shared-maya'
-						className='ml-7 md:mt-10 md:ml-0'
-					/>
-					<div
-						data-reveal
-						className='pt-[22px] md:pt-[132px]'
+			<div className='relative z-10 mt-6 grid gap-6 md:-mt-14 md:grid-cols-2 md:items-start md:px-6 lg:grid-cols-3 [&>*]:min-w-0'>
+				<Device
+					who={LANDING_SHARED.noah.who}
+					testId='landing-shared-noah'
+					className='md:order-2 lg:order-3'
+				/>
+				<Device
+					who={LANDING_SHARED.maya.who}
+					checkedBy={LANDING_SHARED.noah.name}
+					testId='landing-shared-maya'
+					className='ml-7 md:order-1 md:ml-0'
+				/>
+				<div
+					data-reveal
+					data-testid='landing-shared-offline'
+					className='self-end rounded-2xl border-[1.5px] border-dashed border-paper-line px-4 py-3.5 text-base leading-normal text-paper-text md:order-3 md:col-span-2 lg:order-2 lg:col-span-1'
+				>
+					<MonoLabel
+						as='p'
+						tone='ink'
+						className='mb-1'
 					>
-						<p className='text-base leading-relaxed text-paper-text md:text-[17px]'>
-							Share a list with the people you shop for. Everyone on it sees the same trip, and a check on one phone
-							shows up on the others.
-						</p>
-						<div className='mt-3.5 rounded-[14px] border-[1.5px] border-dashed border-paper-line px-3.5 py-3 text-[15px] leading-normal md:mt-[18px] md:px-4 md:py-3.5'>
-							<MonoLabel
-								as='p'
-								tone='ink'
-								className='mb-1'
-							>
-								Signal drops in the store?
-							</MonoLabel>
-							Your checks wait on the phone and save when it reconnects.
-						</div>
-					</div>
+						{LANDING_SHARED.offline.title}
+					</MonoLabel>
+					{LANDING_SHARED.offline.text}
 				</div>
-			</Shell>
+			</div>
 		</SectionWrapper>
 	)
 }
 
 type DeviceProps = {
 	who: string
-	/** The first phone starts over the photo on a phone and on desktop, so its caption is white. */
-	overPhoto?: boolean
+	/** The person whose check just arrived on this phone. */
+	checkedBy?: string
 	testId: string
-	/** External layout only (offsets). */
+	/** External layout only (offsets, order). */
 	className?: string
 }
 
-/** One person's phone: who and where, then their view of the shared trip. */
-function Device({ who, overPhoto = false, testId, className }: DeviceProps) {
+/** One person's phone: their view of the shared trip, captioned with who and where (above on a phone, below from `md`). */
+function Device({ who, checkedBy, testId, className }: DeviceProps) {
 	return (
 		<div
 			data-reveal
 			className={className}
 		>
-			<p className='mb-2 ml-1 flex items-center gap-2 md:mb-2.5 md:ml-0'>
-				<span className='size-[7px] rounded-full bg-feedback-success md:ring-2 md:ring-white/80' />
-				<MonoLabel tone={overPhoto ? 'on-photo' : 'on-photo-from-md'}>{who}</MonoLabel>
-			</p>
-			<div
-				aria-hidden='true'
-				inert
-			>
-				<SharedTripMock testId={testId} />
+			<div className='flex flex-col gap-2.5 md:flex-col-reverse'>
+				<p className='ml-1 flex items-center gap-2'>
+					<span className='size-2 rounded-full bg-paper-ink' />
+					<MonoLabel>{who}</MonoLabel>
+				</p>
+				{checkedBy ? <p className='sr-only'>{LANDING_SHARED.syncSummary}</p> : null}
+				<div
+					aria-hidden='true'
+					inert
+				>
+					<SharedTripMock
+						testId={testId}
+						checkedBy={checkedBy}
+					/>
+				</div>
 			</div>
 		</div>
 	)

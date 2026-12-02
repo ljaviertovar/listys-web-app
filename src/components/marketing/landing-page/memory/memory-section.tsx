@@ -1,24 +1,8 @@
-import { LearnList, MonoLabel, SectionHead, SectionWrapper, type LearnListEntry } from '../commons'
+import { LANDING_MEMORY } from '@/data/constants'
+
+import { LearnList, SectionHead, SectionWrapper } from '../commons'
 
 import { TripCompare } from './trip-compare'
-
-const LEARNS: LearnListEntry[] = [
-	{
-		mark: '#',
-		title: 'Your items, in your words',
-		text: 'Clean names, quantities and your notes stay on each item, trip after trip.',
-	},
-	{
-		mark: '!',
-		title: 'What is about to run out',
-		text: 'After three receipts, the dashboard suggests what you usually buy and is due again.',
-	},
-	{
-		mark: '↺',
-		title: 'Every trip, kept',
-		text: 'Finished trips stay in history, so nothing you bought gets lost.',
-	},
-]
 
 /** 02 — What it remembers: the same list on its first trip and a few receipts later. */
 export function MemorySection() {
@@ -28,7 +12,7 @@ export function MemorySection() {
 			testId='landing-memory'
 			surface='sunken'
 		>
-			<div className='grid items-start gap-[26px] md:gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16 [&>*]:min-w-0'>
+			<div className='grid items-start gap-6.5 md:gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16 [&>*]:min-w-0'>
 				<div
 					data-reveal
 					className='lg:sticky lg:top-24'
@@ -36,27 +20,22 @@ export function MemorySection() {
 					<SectionHead
 						layout='stack'
 						titleSize='lg'
-						number='02 — What it remembers'
-						title={
-							<>
-								Every trip starts where the <span className='text-primary'>last one</span> left off.
-							</>
-						}
-						description='There is nothing to set up and no number of trips to reach. Each receipt and each finished trip adds to the list, so every shop starts closer to done than the one before.'
+						title={LANDING_MEMORY.title}
+						description={LANDING_MEMORY.body}
 						testId='landing-memory-head'
 					/>
 					<LearnList
-						entries={LEARNS}
+						entries={LANDING_MEMORY.learns}
 						testId='landing-memory-learns'
-						className='mt-[34px] max-lg:hidden'
+						className='mt-8.5 max-lg:hidden'
 					/>
 				</div>
 				<div data-reveal>
 					<TripCompare />
 					<LearnList
-						entries={LEARNS}
+						entries={LANDING_MEMORY.learns}
 						testId='landing-memory-learns-compact'
-						className='mt-[22px] lg:hidden'
+						className='mt-5.5 lg:hidden'
 					/>
 				</div>
 			</div>

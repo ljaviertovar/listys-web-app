@@ -22,7 +22,10 @@ const SUGGESTION = { id: 'landing-cherry-tomatoes', name: 'Cherry Tomatoes' }
 // The picture never acts: every way to settle the match is a no-op.
 const NO_ACTIONS = { confirm: () => undefined, chooseAnother: () => undefined, addAsNew: () => undefined }
 
-/** Step 02 of how it works: one receipt line with the match Listys suggests, drawn by the app's own TicketItemRow. */
+/**
+ * Step 02 of how it works: one receipt line with its suggested match already confirmed, drawn by the app's own TicketItemRow.
+ * The settled state has no primary button, so the picture does not look like something to tap.
+ */
 export function ReviewFragment() {
 	return (
 		<Card size='flush'>
@@ -36,11 +39,11 @@ export function ReviewFragment() {
 					line={{
 						item: CHERRY_TOMATOES,
 						match: { ticket_item_id: CHERRY_TOMATOES.id, match: 'none', base_list_item: null, suggestion: SUGGESTION },
-						section: 'check',
-						badges: ['confirm-match'],
-						proposal: SUGGESTION,
-						decision: null,
-						target: null,
+						section: 'matched',
+						badges: ['in-list'],
+						proposal: null,
+						decision: { kind: 'link', item: SUGGESTION },
+						target: SUGGESTION,
 						remembered: false,
 					}}
 				/>

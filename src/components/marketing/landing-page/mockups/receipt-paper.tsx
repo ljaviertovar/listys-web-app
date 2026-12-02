@@ -29,7 +29,7 @@ export function ReceiptPaper() {
 				<div className='mb-3 text-center'>
 					<div className='font-sans text-[15px] font-bold tracking-[0.06em] text-paper-ink'>MARKET FRESH</div>
 					<div className='mt-0.5 text-[11px] text-paper-muted'>123 Green Avenue, CA</div>
-					<div className='mt-0.5 text-[11px] text-paper-muted'>05/24/2024 · 14:22</div>
+					<div className='mt-0.5 text-[11px] text-paper-muted'>11/09/2026 · 14:22</div>
 				</div>
 				<div className={RULE} />
 				<div className='flex justify-between text-[11px] tracking-[0.14em] text-paper-muted uppercase'>
@@ -37,7 +37,7 @@ export function ReceiptPaper() {
 					<span>Price</span>
 				</div>
 				<div className={RULE} />
-				<div className='flex flex-col gap-[5px]'>
+				<div className='flex flex-col gap-1.25'>
 					{LINES.map(([name, price]) => (
 						<div
 							key={name}
@@ -54,7 +54,7 @@ export function ReceiptPaper() {
 					<span>70.58</span>
 				</div>
 				<div className='mt-3.5 text-center text-[11px] tracking-[0.18em] text-paper-muted'>THANK YOU!</div>
-				<div className='receipt-barcode mx-auto mt-2.5 h-[30px] w-[76%] text-paper-ink' />
+				<div className='receipt-barcode mx-auto mt-2.5 h-7.5 w-[76%] text-paper-ink' />
 			</div>
 		</TornPaper>
 	)

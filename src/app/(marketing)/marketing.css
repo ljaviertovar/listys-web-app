@@ -9,6 +9,27 @@ html:has([data-testid='marketing-root']) {
 	scroll-behavior: smooth;
 }
 
+/* Keyboard focus on the paper: the app's half-transparent grey ring is under 3:1 here, and one scoped rule covers every
+   link, summary and library button without overriding them at each call site. The dark footer takes the lighter blue. */
+[data-testid='marketing-root'] :focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+
+[data-testid='marketing-footer'] :focus-visible {
+	outline-color: var(--inverse-action);
+}
+
+/* The content takes focus only as the target of the skip link; a ring around the whole page would say nothing. */
+[data-testid='marketing-root'] main:focus-visible {
+	outline: none;
+}
+
+/* The phone's steps strip spans the screen, so its outline is drawn inside it. */
+[data-testid='landing-how-steps']:focus-visible {
+	outline-offset: -2px;
+}
+
 /* The receipt's barcode: a repeating gradient of bars, not a real barcode. */
 .receipt-barcode {
 	background: repeating-linear-gradient(
@@ -56,22 +77,30 @@ html:has([data-testid='marketing-root']) {
 	}
 }
 
-/* The scanner beam that sweeps the hero receipt: a looping top/opacity path that no utility animation draws. */
+/* The scanner beam that sweeps the hero receipt: a looping path that no utility animation draws. The element is as tall
+   as the receipt, so its percentage translate moves the line (its pseudo-element) down the paper without touching layout. */
 .receipt-beam {
 	position: absolute;
-	left: -6%;
-	right: -6%;
-	top: 12%;
-	height: 2px;
-	background: linear-gradient(90deg, transparent, var(--color-sky-400) 20%, var(--color-sky-400) 80%, transparent);
-	box-shadow: 0 0 18px 3px rgba(56, 189, 248, 0.45);
+	inset: 0;
+	transform: translateY(12%);
 	animation: receipt-beam 3.8s cubic-bezier(0.16, 1, 0.3, 1) 0.3s infinite;
 	pointer-events: none;
 }
 
+.receipt-beam::before {
+	content: '';
+	position: absolute;
+	left: -6%;
+	right: -6%;
+	top: 0;
+	height: 2px;
+	background: linear-gradient(90deg, transparent, var(--color-sky-400) 20%, var(--color-sky-400) 80%, transparent);
+	box-shadow: 0 0 18px 3px rgba(56, 189, 248, 0.45);
+}
+
 @keyframes receipt-beam {
 	0% {
-		top: 10%;
+		transform: translateY(10%);
 		opacity: 0;
 	}
 
@@ -80,13 +109,13 @@ html:has([data-testid='marketing-root']) {
 	}
 
 	70% {
-		top: 78%;
+		transform: translateY(78%);
 		opacity: 1;
 	}
 
 	85%,
 	100% {
-		top: 80%;
+		transform: translateY(80%);
 		opacity: 0;
 	}
 }
@@ -101,6 +130,14 @@ html:has([data-testid='marketing-root']) {
 	transition:
 		opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
 		transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* A printed or captured page never scrolls, so nothing may wait for the reveal. */
+@media print {
+	.reveal-on [data-reveal] {
+		opacity: 1 !important;
+		transform: none !important;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -120,6 +157,6 @@ html:has([data-testid='marketing-root']) {
 
 	.receipt-beam {
 		animation: none;
-		top: 46%;
+		transform: translateY(46%);
 	}
 }
