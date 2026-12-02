@@ -28,14 +28,6 @@ at most one, and item links belong to a list that is itself bounded by `MAX_ITEM
 matched by a remembered link update an existing item, so only the lines that create items count toward that limit when
 receipt items are added to a list.
 
-## Likely-needed items
-
-`GET /api/v1/base-list-items?filter=likely_needed` returns at most 10 rows (default 5; valid `limit` is 1–10). An item
-needs at least 3 recorded purchases, an average interval of at least 1 day, and elapsed time since its last purchase at
-least equal to that interval. The average interval is `(last purchase − first seen) / (purchase count − 1)`. Items older
-than 4 intervals or 120 days are excluded, whichever cutoff comes first. The endpoint considers only the caller's owned
-lists.
-
 ## Spending summary
 
 Bounded requests to `GET /api/v1/spending` use ISO datetimes with offsets in `from` and `to`. The end must follow

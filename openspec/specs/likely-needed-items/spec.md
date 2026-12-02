@@ -2,6 +2,10 @@
 
 ## Purpose
 
+**Retirada el 2026-11-28 (commit `06a64a0`).** Se eliminaron la tarjeta del dashboard, la ruta de API y el servicio. Nada
+de esta especificación está en el producto; se conserva como referencia. La función `likely_needed_items` sigue en la base
+de datos sin que nada la llame.
+
 Decir qué artículos probablemente hacen falta a partir del ritmo con que el usuario los compra, con una regla simple y
 explicable que muestra los hechos en los que se basa y nunca una puntuación.
 

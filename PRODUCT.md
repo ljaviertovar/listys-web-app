@@ -8,109 +8,118 @@ web
 
 ## Users
 
-Everyday shoppers running a household: families, couples, and roommates. The primary scene is a person standing in a
-supermarket aisle with one hand free and interrupted attention; the secondary scene is the same person at home with a
-pile of paper receipts, about to rebuild a list they already wrote last week. The job: stop retyping the same shopping
-list, and walk the store without forgetting things or duplicating what someone else already bought.
+Everyday shoppers running a household: families, couples, and roommates. They buy many of the same items across
+several stores, and some keep separate lists for different purposes (the weekly shop, a second home, a parent's
+groceries). The primary scene is a person in a supermarket aisle on a phone, with one hand free and interrupted
+attention; the secondary scene is the same person at home with paper receipts, deciding what the next trip needs. The
+job: stop retyping the same list, know what is running out, walk the store without forgetting or duplicating things,
+and see what the household actually spends and where.
 
 ## Product Purpose
 
-Listys turns receipts into reusable household memory. A photographed receipt is extracted into structured items the user
-reviews and merges into a **base list**; each base item then accumulates purchase frequency, recency, and average price,
-so the next shopping session starts pre-filled and ordered by what this household actually buys. Success is the second
-trip being measurably faster than the first without the user configuring anything.
+Listys turns receipts and trips into household memory. A receipt photo is read into items the user reviews before
+anything is saved; trips completed from a list teach that list. Over time each item carries how often and when it is
+bought, its average price, its usual store and its last price at each store, and the household carries a record of what
+it spent this month and where. That memory is used at the next decision: what a trip will take, which store was
+cheaper, what the month has cost. Success is each trip and each month needing less effort
+and less guessing than the one before, without the user configuring anything.
 
 ## Positioning
 
-Competing list apps are static CRUD: the user types items, and the app forgets everything between trips. Listys'
-mechanism is the loop — receipt in, structured items out, merged into a list that keeps behavioral memory and reorders
-itself. The receipt is a signal, not the product; the durable object is a list that is easier to use after every trip.
+Ordinary list apps forget everything between trips, and spending apps never touch the list. Listys connects the two
+through the receipt: the same reviewed receipt updates the list, the item's price and store memory, the trip it belongs
+to, and the household's spending. The durable object is household memory; the list is where that memory is used, and
+the receipt is how it is fed.
 
 ## Operating Context
 
-- Capture at home: 1–5 receipt photos per upload, OCR runs asynchronously, the user reviews and edits every extracted
-  line before anything is saved.
-- Merge: extracted items go into a new base list or merge into an existing one, de-duplicated by normalized name. A line
-  that names a product differently from an item already in the list ("LECHE 2% 4L" for "2% Milk 4L") can be linked to
-  that item during review; the list remembers the link for later receipts and always shows it before applying it.
-- Store: the store is read from the receipt header (nothing to type at upload), matched to the user's own stores ("My
-  Stores", where "No Frills", "NOFRILLS" and "No Frills #3127" are one store) and confirmed with one tap, saved as a new
-  store, or skipped; confirming it is optional.
-- Shop: a shopping session is cloned from a base list so the original stays intact; items are checked off live, grouped
-  by category, with visible progress; completing a session always saves the checked items into the base list, so
-  every trip teaches the list (there is no option to skip it).
-- Start: a new account begins with a base list called "Pantry", so the first receipt, item or trip needs no container
-  to be created first. Lists are flat: all of them sit on one screen and none asks for a group, a folder or a store (a
-  store describes where a receipt was bought, not where a list lives).
-- Share: a list can be shared with the household, and so can its shopping session, so several people see the same state.
-- Mobile-first and frequently offline-ish: a PWA used in-store, one-handed, on a phone.
+- Start: a new account gets a base list called "Pantry", so the first item, receipt or trip needs no setup. Lists are
+  flat: all sit on one screen; no groups, folders or stores contain them. Get Started tracks three steps (first list,
+  first completed trip, three receipts) and disappears once they are met.
+- Capture: photos from the device (1–5 per upload) or the in-app document scanner, with a crop review, corner
+  adjustment, keep-original and retake. OCR runs asynchronously with visible status, retry and replace. A receipt with
+  no readable lines cannot be reviewed or attached.
+- Review: every extracted line is reviewed and editable before it is applied to a list or a trip. A line that names a
+  known item differently ("LCH 2PCT 4.0L" for "2% Milk 4L") can be linked during review; the link is remembered for
+  later receipts and always shown before it is applied. The store is read from the receipt header, matched to the
+  user's own stores ("My Stores") and confirmed, created or skipped. The purchase day comes from the receipt, falls back
+  to the upload day (labelled), and can be corrected.
+- Plan: items on a list are checked as they run out; the checks persist across devices until bought. The user marks
+  what is needed; the product does not predict it.
+- Shop: a trip starts from a list, optionally scoped to a store; with checked items it takes only those, and it says
+  what it includes before starting. Items are checked off in the aisle, grouped by category, with progress and a
+  running estimate from known prices. One active trip per list; different lists can be shopped at the same time.
+  Edits from two devices on the same item surface as a conflict the user resolves. Completing a trip always saves the
+  purchases into the list; it can complete with unchecked items.
+- Reconcile: receipts attach to an active or completed trip, one per confirmed store, after confirming line matches.
+  Pending receipts do not count toward what the trip paid.
+- Review spending: the dashboard shows this month's (or all-time) eligible receipt totals by store and category, and
+  the last visit to each store.
+- Share: a list and its trip can be shared through invitations so several people see the same live state.
+- Mobile-first PWA used in-store, one-handed, often with poor signal; it is not fully offline.
 
 ## Capabilities and Constraints
 
-- Confirmed and shipped: receipt upload (1–5 images), OCR extraction with a mandatory human review step, base lists
-  CRUD, per-item enrichment (`purchase_count`, `first_seen_at`, `last_purchased_at`, `average_price`,
-  `normalized_name`), shopping sessions with dynamic ordering and progress, shopping history, invites and shared
-  shopping sessions with collaborators.
-- Price memory is visible as plain facts: a base item shows its average price (labelled "avg") when receipts gave it
-  one, and a running session shows an estimated total that says how many items it covers. Nothing is shown without data
-  and an estimate is never worded as an amount paid. A read receipt can show its printed total separately; when the
-  user attaches it to a trip, the confirmed total is shown as paid. Owners can compare their last recorded prices by
-  store for an item when at least two comparable store records exist.
-- Auth is Google OAuth only. There is one account tier; no paid plans, pricing page, or billing exists.
-- Stores (PRD-v3 Phase 3): receipts carry a normalized, user-owned store that can be renamed and merged in "My Stores".
-  Phase 4 adds an automatically learned or owner-chosen usual store per item and optional store-scoped shopping
-  sessions; one active session is allowed per list, so separate lists can be shopped concurrently. Its additive migration
-  was applied to the approved development database. Phase 5 adds owner-only comparison of the
-  latest comparable receipt prices by store and receipt-to-trip attachment. It does not provide live or external prices,
-  several receipts per trip, receipt detachment, collaborator-managed tags, or automatic/fuzzy item matching (links remain
-  user-chosen). Its database migration must be applied before the new database-backed flows are available.
-- Terminology that must stay stable: **receipt**, **base list**, **shopping session**, **store**, **item**. **Store** is
-  only the place where something is bought, never a container of lists. **Group** is no longer a visible word: PRD-v3
-  Phase 2 hides groups (the data keeps one implicit default group per user and any group an account already had). See
-  [`docs/prd/PRD-v3.md`](docs/prd/PRD-v3.md).
-- The dashboard now surfaces known spending totals for the visitor's current month and the latest visit to each store. These are factual summaries, not predictive restock alerts,
-  notifications, analytics dashboards, or POS integrations.
-- PRD-v2 lists real-time multi-user collaboration as an MVP non-goal; the codebase has since shipped sharing and shared
-  sessions. Sharing is real and may be shown; it is not the lead promise.
+- Shipped (PRD-v4, confirmed in production on 2026-11-24 except next-trip checks, added 2026-11-26): Pantry and flat
+  lists; receipt upload and scanner; OCR with mandatory review; remembered item links; user stores with rename and
+  merge; usual-store tags (learned or owner-chosen); average price per item; owner-only "Prices by Store" with the last
+  receipt price per store and the cheapest known store; store-scoped trips; next-trip checks; live trip estimates;
+  multi-receipt trip reconciliation; purchase-date editing; shopping history filtered by list; dashboard with This
+  Month, Last Trip by Store and Get Started; receipt-backed spending by store and category.
+- Price memory is factual: prices come only from the user's own receipts and say when they are from. An average is
+  labelled "avg"; a trip estimate says how many items it covers and is never worded as an amount paid; a confirmed
+  receipt total attached to a trip is shown as paid. Comparisons require compatible units.
+- Removed: the "Likely Needed" dashboard card and its API were deleted on 2026-11-28 (commit `06a64a0`); the docs and specs
+  mark it as retired. Never claim that Listys suggests or predicts what is running out.
+- Not provided: live or external store prices, flyers, loyalty or point-of-sale integration, restock notifications,
+  store maps or aisle planning, user-facing group management, fully offline shopping, automatic or fuzzy item
+  matching (links are always user-confirmed).
+- Sharing, invitations and collaborative live trips work and may be shown, but PRD-v4 keeps them outside the core
+  release scope. They are a secondary capability, not the lead promise.
+- Auth: email and password, or Google. One account tier; no paid plans, pricing page or billing.
+- OCR is performed by Gemini or OpenAI depending on configuration ([data handling](docs/privacy/taste-profile.md)).
+- Stable terminology in the product UI: **receipt**, **list** (base list), **trip** (the data model calls it a
+  shopping session), **store**, **item**. A store is only where something was bought, never a container of lists.
+  **Group** is not a visible word.
+- Product requirements live in [`docs/prd/PRD-v4.md`](docs/prd/PRD-v4.md); behaviour specs in `openspec/specs/`.
 
 ## Brand Commitments
 
-- Name and wordmark: **Listys**. The receipt/check symbol with its blue vertical gradient (`#6EB1FF` → `#3882EC`) is the
-  canonical mark and is not recoloured.
-- The palette in the Design System (`docs/design/design-system.html`) is binding: paper-white working surfaces, action blue
-  `#2563EB`, scan cyan `#38BDF8` reserved for reading/transforming/syncing.
+- Name and wordmark: **Listys**. The receipt/check mark with its blue vertical gradient (`#155DFB` → `#1447E6`, in
+  `public/listys-logo*.svg`) is canonical and is not recoloured.
+- The design system in [`docs/design/DESIGN.md`](docs/design/DESIGN.md) is binding for visual decisions; it is
+  generated from the DS artifact and is not edited by hand.
 - Voice: useful, not magical. No "revolutionary", no "effortless", no anthropomorphic AI claims. Action names stay
-  stable across button, pending state, and confirmation.
-- Marketing copy is English, authored so it can be switched to Spanish without touching layout.
-- One primary action across the whole marketing surface: create a free account. No competing CTA, no pricing, no demo
-  gate.
+  stable across button, pending state and confirmation.
+- Product and marketing copy is English, authored so it can be switched to Spanish without touching layout.
+- One primary action across the marketing surface: create a free account. No pricing and no demo gate.
 
 ## Evidence on Hand
 
-- Real: the product UI itself — receipt upload and OCR review, base lists, an active shopping session with category
-  grouping and live progress, shared sessions with collaborator presence. This is the proof the page is allowed to lean
-  on, captured from the running app.
-- Confirmed claim: the OCR extraction target is 99% accuracy, stated as a product commitment backed by the mandatory
-  review step — not as a measured, published benchmark.
-- Not real and must never be reused: "1k+ users", "5k+ receipts processed", "4.9/5 App Store rating", "10+ shared
-  groups". These were placeholders in the previous landing page and are removed.
-- There are no testimonials, customer logos, press mentions, or third-party reviews. Do not fabricate them.
+- Real: the product UI itself (scanner, receipt review, lists with checks, an active trip with categories, progress and
+  estimate, Prices by Store, This Month spending, shared trips). This is the proof marketing may lean on.
+- Confirmed claim: the OCR extraction target is 99% accuracy, stated as a commitment backed by the mandatory review
+  step, never as a measured benchmark.
+- Not real and never to be reused: "1k+ users", "5k+ receipts processed", "4.9/5 App Store rating", "10+ shared groups".
+- There are no testimonials, customer logos, press mentions, third-party reviews or production metrics (PRD-v4 success
+  measures have no baselines yet). Do not fabricate them. Figures shown in marketing mock-ups are illustrative and are
+  labelled as such.
 
 ## Product Principles
 
-1. **The list is the product.** Every surface leads back to the next useful list; the receipt is the entry point, not
-   the destination.
-2. **Intelligence stays invisible.** Frequency, recency, and learned order change what the user sees; they never become
-   settings, confidence scores, or model language.
+1. **Memory, used at the next decision.** Every surface turns what the household already bought into help with what
+   comes next: what is needed, what it will cost, where to buy it, what was spent.
+2. **Intelligence stays invisible and explainable.** Frequency, intervals and prices change what the user sees and
+   show the plain facts behind them; they never become settings, confidence scores or model language.
 3. **Nothing is saved without review.** Extraction is always followed by a human-editable pass; this is the honest
    counterweight to any accuracy claim.
-4. **One hand, interrupted attention.** In-store flows assume a phone, a moving person, and partial focus: large
-   targets, glanceable progress, reversible edits.
-5. **Say only what is true.** Claims come from shipped capability or supplied data; illustrative content is labelled as
-   illustrative.
+4. **One hand, interrupted attention.** In-store flows assume a phone, a moving person and partial focus: large
+   targets, glanceable progress, reversible edits, saves that never block.
+5. **Say only what is true.** Claims come from shipped capability or the user's own data; illustrative content is
+   labelled as illustrative.
 
 ## Accessibility & Inclusion
 
 WCAG 2.2 AA is the floor (4.5:1 body text, 3:1 large text and essential boundaries). Interactive targets are at least
-44×44px in shopping, upload, and mobile navigation. Status is never colour alone. No core task requires horizontal
-scrolling at 320px. Reduced-motion users get final states immediately, including a stopped scan seam.
+44×44px in shopping, upload and mobile navigation. Status is never colour alone. No core task requires horizontal
+scrolling at 320px. Reduced-motion users get final states immediately, including a stopped scan beam.
