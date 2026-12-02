@@ -22,7 +22,7 @@ const buttonVariants = cva(
 				field: `${SECONDARY_BUTTON_STYLE} justify-start text-left font-normal data-[empty=true]:text-muted-foreground`,
 				secondary:
 					// Light: a blue tint with no border, so it reads as a button on card and on paper; dark keeps the neutral secondary.
-						'bg-[#DCE6FC] text-[#1E40AF] hover:bg-[#CFDDFA] aria-expanded:bg-[#DCE6FC] aria-expanded:text-[#1E40AF] dark:bg-secondary dark:text-secondary-foreground dark:hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]',
+						'bg-button-secondary text-button-secondary-foreground hover:bg-button-secondary-hover aria-expanded:bg-button-secondary aria-expanded:text-button-secondary-foreground dark:bg-secondary dark:text-secondary-foreground dark:hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]',
 				// One option of a segmented switch: a page link marks itself with aria-current, a radio option with aria-checked.
 				segment:
 					'text-muted-foreground hover:bg-background/60 aria-[current=page]:bg-white aria-[current=page]:text-slate-900 aria-[current=page]:shadow-sm aria-checked:bg-white aria-checked:text-slate-900 aria-checked:shadow-sm',

@@ -1,5 +1,3 @@
-import { cn } from '@/utils'
-
 export type LearnListEntry = {
 	/** The one-character printed mark ("%", "∑", "#"). */
 	mark: string
@@ -28,13 +26,13 @@ export function LearnList({ entries, testId, className }: LearnListProps) {
 				>
 					<span
 						aria-hidden='true'
-						className='pt-0.5 font-mono text-[13px] font-medium text-primary md:text-xs'
+						className='pt-0.5 font-mono text-sm font-medium text-paper-ink md:text-xs'
 					>
 						{entry.mark}
 					</span>
 					<div>
-						<b className='block text-[15.5px] text-paper-ink md:text-[16.5px]'>{entry.title}</b>
-						<span className='text-[15px] leading-normal md:text-[15.5px]'>{entry.text}</span>
+						<b className='block text-base text-paper-ink'>{entry.title}</b>
+						<span className='text-base leading-normal'>{entry.text}</span>
 					</div>
 				</li>
 			))}

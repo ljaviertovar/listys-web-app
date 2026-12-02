@@ -2,24 +2,25 @@
 
 ## Purpose
 
-Que el dashboard enseñe lo que la aplicación ya sabe y sirve para decidir la siguiente compra —qué hace falta, cuánto
-se ha gastado este mes y cuándo se fue a cada tienda— en lugar de recuentos de actividad.
+Que el dashboard enseñe lo que la aplicación ya sabe y sirve para decidir la siguiente compra —cuánto se ha gastado
+este mes y cuándo se fue a cada tienda— en lugar de recuentos de actividad. La tarjeta "Likely Needed" se retiró el
+2026-11-28 (commit `06a64a0`).
 
 ## Requirements
 
 ### Requirement: The dashboard shows memory, not activity
 
-Debajo del hero y de "Up Next", el dashboard SHALL mostrar las tarjetas "Shopping Lists", "Likely Needed", "This Month"
+Debajo del hero y de "Up Next", el dashboard SHALL mostrar las tarjetas "Shopping Lists", "This Month"
 y "Last Trip by Store". MUST NOT mostrar las tarjetas de últimos recibos ni de historial de compras. Los recibos y el
 historial SHALL seguir accesibles desde la navegación, y "Up Next" SHALL seguir avisando de recibos leídos pendientes
-de añadir y de recibos fallidos. Mientras se muestra "Get Started", las tarjetas "Shopping Lists", "Likely Needed" y
-"This Month" SHALL aparecer solo cuando tienen algo que enseñar: "Shopping Lists" con al menos una lista, "This Month" con
-al menos un recibo subido y "Likely Needed" con al menos tres recibos o algún artículo probablemente necesario.
+de añadir y de recibos fallidos. Mientras se muestra "Get Started", las tarjetas "Shopping Lists" y
+"This Month" SHALL aparecer solo cuando tienen algo que enseñar: "Shopping Lists" con al menos una lista y "This Month"
+con al menos un recibo subido.
 
 #### Scenario: Dashboard sections
 
 - **WHEN** el usuario abre el dashboard
-- **THEN** ve "Shopping Lists", "Likely Needed", "This Month" y "Last Trip by Store", y no ve "Receipts" ni "Shopping History"
+- **THEN** ve "Shopping Lists", "This Month" y "Last Trip by Store", y no ve "Receipts" ni "Shopping History"
 
 #### Scenario: Waiting receipt
 
@@ -29,33 +30,12 @@ al menos un recibo subido y "Likely Needed" con al menos tres recibos o algún a
 #### Scenario: New account shows no empty sections
 
 - **WHEN** una cuenta sin listas ni recibos abre el dashboard, donde se muestra "Get Started"
-- **THEN** no ve "Shopping Lists", "This Month" ni "Likely Needed" vacías
+- **THEN** no ve "Shopping Lists" ni "This Month" vacías
 
 #### Scenario: A section returns with its data
 
 - **WHEN** esa cuenta crea su primera lista, o sube su primer recibo
 - **THEN** "Shopping Lists" aparece con esa lista, o "This Month" aparece con ese recibo, sin esperar a que se cumplan los tres pasos
-
-### Requirement: Likely Needed card
-
-La tarjeta "Likely Needed" SHALL mostrar los artículos probablemente necesarios del usuario, hasta 5. Sin ninguno,
-SHALL distinguir dos vacíos: ningún artículo tiene historial suficiente ("After a few trips, items you buy regularly
-show up here.") o hay historial pero nada toca todavía ("Nothing looks due yet.").
-
-#### Scenario: Items due
-
-- **WHEN** "Milk" y "Eggs" son probablemente necesarios
-- **THEN** la tarjeta los muestra con su explicación, el más atrasado primero
-
-#### Scenario: New account
-
-- **WHEN** ningún artículo del usuario tiene 3 compras
-- **THEN** la tarjeta explica que los artículos aparecerán tras algunas compras
-
-#### Scenario: Nothing due
-
-- **WHEN** hay artículos con historial suficiente pero ninguno alcanza su intervalo
-- **THEN** la tarjeta dice "Nothing looks due yet."
 
 ### Requirement: This Month sums only known totals
 
@@ -177,12 +157,11 @@ hasta 4, y llevar a esa compra o a ese recibo.
 
 ### Requirement: Dashboard failure stays explicit
 
-Si falla cualquiera de las lecturas que el dashboard hace en el servidor, incluidas las de artículos probablemente
-necesarios y de tiendas, el dashboard SHALL mostrar su pantalla de error con "Try again" en lugar de tarjetas vacías.
+Si falla cualquiera de las lecturas que el dashboard hace en el servidor, incluida la de tiendas, el dashboard SHALL mostrar su pantalla de error con "Try again" en lugar de tarjetas vacías.
 
-#### Scenario: Likely-needed read fails
+#### Scenario: Store read fails
 
-- **WHEN** falla la lectura de artículos probablemente necesarios
+- **WHEN** falla la lectura de tiendas
 - **THEN** el dashboard muestra el error con "Try again" y no una tarjeta vacía
 
 ### Requirement: Spend This Month breaks the total down by store

@@ -1,7 +1,7 @@
 ---
 name: Listys Design System
 generator: build-app-design-system
-dsVersion: 1.2.3
+dsVersion: 1.3.1
 generatedAt: 2026-12-01
 source: https://claude.ai/artifact/KAkbbDaB5z8AjBz5g5zNZb
 library: shadcn/ui (radix-luma) · Tailwind CSS 4
@@ -23,21 +23,26 @@ Lo que cubre: fundamentos, componentes base y patrones de producto de la app Lis
 
 Librería: shadcn/ui sobre Radix. Iconos: Hugeicons (`@hugeicons/core-free-icons` y `@hugeicons/react`), trazo 1.8 (1.5 en mosaicos, categorías y barra móvil; 2 en checks y cargas). No usar lucide-react en código nuevo.
 
-**User decisions:** ninguna.
+**User decisions** (approved 2026-12-01; they replace the default rules inside their scope):
+
+| ID | Rule | Default | Value | Scope | Why |
+|---|---|---|---|---|---|
+| UD-1 | No arbitrary values or new theme entries (Rules 2 and 4) | Tokens and theme steps only | Waived for display type, the printed receipt and picture geometry (see Marketing surfaces) | `/` and `src/components/marketing/` | A composed print piece needs sizes the product scale lacks |
+| UD-2 | Focus uses the `ring` token | `ring`, 2.37:1 on paper | 2px `primary` outline, 2px offset; `inverse-action` on the night footer; -2px on the phone steps strip; none on the skip link's target | marketing pages | `ring` fails 3:1 on paper |
+| UD-3 | Dark theme with `.dark` (Rule 5) | Both themes | Always light; the saved choice is kept for other routes | `/`, `/privacy`, `/terms` | Paper has no dark version |
 
 **Open decisions** (pregunta antes de inventar):
-1. **Botón secondary:** crear la variable de tema para #DCE6FC / #1E40AF / #CFDDFA (extensión propuesta) o ajustarlo a un token existente.
-2. **Borde de campos y outline:** `--input` sobre card da 1.45:1, por debajo de 3:1.
-3. **Campos:** el canvas propone relleno card con filo; el código usa relleno `muted`.
-4. **Barra de selección en oscuro:** `bg-slate-900` (#15171B) es igual al fondo oscuro; solo la sombra la separa.
-5. **Casilla marcada en oscuro:** en las muestras, compiladas con `globals.css`, `dark:bg-transparent` gana al relleno primario y la casilla `lg` marcada queda sin fondo. Sin verificar en la app.
-6. **Texto primario en oscuro:** `text-primary` (#193CB8) da 1.90:1 sobre card y 2.03:1 sobre background. Afecta a las iniciales del avatar `soft` y a «Shopping now» de la barra lateral.
-7. **App alineada:** algunas propuestas pueden no estar implementadas (notas “por comprar” en la lista, copy nuevo en vacíos). Confirmar antes de tratarlas como definiciones.
+1. **Borde de campos y outline:** `--input` sobre card da 1.45:1, por debajo de 3:1.
+2. **Campos:** el canvas propone relleno card con filo; el código usa relleno `muted`.
+3. **Barra de selección en oscuro:** `bg-slate-900` (#15171B) es igual al fondo oscuro; solo la sombra la separa.
+4. **Casilla marcada en oscuro:** en las muestras, compiladas con `globals.css`, `dark:bg-transparent` gana al relleno primario y la casilla `lg` marcada queda sin fondo. Sin verificar en la app.
+5. **Texto primario en oscuro:** `text-primary` (#193CB8) da 1.90:1 sobre card y 2.03:1 sobre background. Afecta a las iniciales del avatar `soft` y a «Shopping now» de la barra lateral.
+6. **App alineada:** algunas propuestas pueden no estar implementadas (notas “por comprar” en la lista, copy nuevo en vacíos). Confirmar antes de tratarlas como definiciones.
 
 ## Rules
 
 1. Componente: existente del DS → nativo de shadcn con sus variantes → composición de nativos. Headless propio o a medida requiere aprobación del usuario.
-2. Valores: solo los tokens y clases de Foundations. Un valor fuera de escala se ajusta al paso más cercano. Sin valores arbitrarios nuevos. Los que ya existen en componentes del DS no son precedente.
+2. Valores: solo los tokens y clases de Foundations. Un valor fuera de escala se ajusta al paso más cercano. Sin valores arbitrarios nuevos. Los que ya existen en componentes del DS no son precedente. Exception: UD-1 on marketing surfaces.
 3. Mismo rol, mismo componente y variante.
 4. No crear tokens, clases, variantes ni entradas de tema sin un plan del DS que las confirme.
 5. Tema oscuro con la clase `.dark`; cada token de color tiene su valor en `src/app/globals.css`.
@@ -60,7 +65,7 @@ Librería: shadcn/ui sobre Radix. Iconos: Hugeicons (`@hugeicons/core-free-icons
 | popover-foreground | #15171B | #F5F5F2 | `--popover-foreground` | Texto en popovers. |
 | primary | oklch(0.488 0.243 264.376) | oklch(0.424 0.199 265.638) | `--primary` | Azul Listys: acción principal y estado marcado. bg-primary. En la landing el azul solo significa “marcado” o acción. |
 | primary-foreground | oklch(0.97 0.014 254.604) | = | `--primary-foreground` | Texto sobre primary (6.26:1 en claro, 8.11:1 en oscuro). |
-| secondary | #F2F2EF | #2A2927 | `--secondary` | Superficie neutra secundaria y tiles. bg-secondary. En claro, el botón secondary usa el tinte azul literal (ver Button). |
+| secondary | #F2F2EF | #2A2927 | `--secondary` | Superficie neutra secundaria y tiles. bg-secondary. In light, the secondary button uses the button-secondary tokens. |
 | secondary-foreground | #15171B | #F5F5F2 | `--secondary-foreground` | Texto sobre secondary. |
 | muted | #F3F3F0 | #2A2927 | `--muted` | Relleno atenuado (campos, pistas). |
 | muted-foreground | #6A6A67 | #A3A29F | `--muted-foreground` | Texto secundario (4.88:1 sobre background, 5.37:1 sobre card). También el borde de checkbox sin marcar. |
@@ -197,13 +202,15 @@ Librería: shadcn/ui sobre Radix. Iconos: Hugeicons (`@hugeicons/core-free-icons
 | ink | oklch(0.1831 0.0309 263.3831) | = | `--ink` | Visor de recibo a pantalla completa. bg-ink. |
 | white | #FEFEFC | = | `--white` | Primitivo cálido remapeado en @theme (utilidad white). Los componentes nuevos usan el token semántico. |
 
-#### Botón secondary (propuesto)
+#### Secondary button
+
+Extension confirmed by the user on 2026-12-01.
 
 | Token | Light | Dark | Class / variable | Use |
 |---|---|---|---|---|
-| button-secondary | #DCE6FC | {secondary} | proposed | Relleno del botón secondary. En código es un literal bg-[#DCE6FC] (sin variable CSS todavía): extensión propuesta. |
-| button-secondary-hover | #CFDDFA | {secondary} | proposed | Hover del botón secondary (literal en código). |
-| button-secondary-foreground | #1E40AF | {secondary-foreground} | proposed | Texto del botón secondary (6.96:1). Literal en código. |
+| button-secondary | #DCE6FC | {secondary} | `bg-button-secondary` / `--button-secondary` | Fill of the secondary button. |
+| button-secondary-hover | #CFDDFA | {secondary} | `hover:bg-button-secondary-hover` / `--button-secondary-hover` | Hover fill (light). |
+| button-secondary-foreground | #1E40AF | {secondary-foreground} | `text-button-secondary-foreground` / `--button-secondary-foreground` | Text (6.96:1; 6.38:1 on hover). |
 
 ### Typography
 
@@ -270,6 +277,7 @@ Acción principal y secundaria de toda la app; un solo primario por zona. Códig
 - `field`: control que abre un selector (fecha). `segment`: una opción de un conmutador.
 - `paper-*`: pantallas de auth y landing. `on-dark`, `on-dark-ghost`, `viewer`, `overlay`, `photo-stamp`, `segment-on-dark`, `shutter`: visor de fotos y escáner. `dropzone`, `dropzone-quiet`: zonas para añadir fotos.
 - Variants: `default` `outline` `field` `secondary` `segment` `ghost` `destructive` `destructiveGhost` `inverse` `link` `paper-outline` `paper-segment` `paper-link` `photo-stamp` `cta` `on-dark` `on-dark-ghost` `viewer` `overlay` `segment-on-dark` `shutter` `dropzone` `dropzone-quiet`
+- The landing header uses `touch` for its 44px action on phones and `xl` from `md`.
 - Sizes: `quiet-touch` `xs` `sm` `alert-action` `default` `lg` `xl` `touch` `toolbar` `option` `row` `link-action` `mobile-action` `2xl` `block` `dropzone` `tile` `hero` `segment-sm` `shutter` `camera-action` `icon` `icon-xs` `icon-sm` `icon-lg` `icon-xl` `icon-2xl` `avatar` (`default` 36 · `lg` 40 · `xl` 44)
 
 ### Badge — `src/components/ui/badge.tsx` · `Badge`, `BadgeDot` · library + extended · approved
@@ -303,8 +311,8 @@ Casilla, radio e interruptor. Casilla `lg` (22 px) en filas de ítems; el interr
 ### Feedback — `ui/alert.tsx`, `app/sonner-toaster.tsx`, `commons/warning-alert.tsx` · library + extended · approved
 Alertas en la página y avisos efímeros (toast).
 - `Alert`: `default`, `info`, `warning`, `success`, `destructive`; `rounded-2xl`, icono en un `RowIcon` de tamaño `alert`. `WarningAlert` fija el icono de advertencia.
-- **Ajuste del usuario (2026-12-01):** `destructive` lleva fondo `bg-feedback-error-subtle`, como los demás tonos, y borde `border-feedback-error/20`. El código todavía usa `bg-card`: pendiente de implementar.
-- **Ajuste del usuario (2026-12-01):** `success` lleva borde `border-feedback-success/20`, como `info`, `warning` y `destructive`. El código todavía tiene `border-0`: pendiente de implementar.
+- **Ajuste del usuario (2026-12-01):** `destructive` lleva fondo `bg-feedback-error-subtle`, como los demás tonos, y borde `border-feedback-error/20`. Implemented in code (checked 2026-12-01).
+- **Ajuste del usuario (2026-12-01):** `success` lleva borde `border-feedback-success/20`, como `info`, `warning` y `destructive`. Implemented in code (checked 2026-12-01).
 - Cada tono combina icono y texto: el color nunca es la única señal.
 - **Toast: Sonner** (`toast` de `sonner`), montado una sola vez con `SonnerToaster`. Abajo al centro, por encima de la barra móvil. `min-h-12 rounded-2xl bg-inverse`, texto blanco, descripción `text-inverse-muted`, acción `text-inverse-action`. Tipos: normal, `success` (check de Hugeicons en verde), `error`, `warning` e `info` (iconos de Sonner), cada uno con un aro de su color al 30 %. `ui/toast.tsx` y `ui/toaster.tsx` no están montados: no usarlos.
 
@@ -373,7 +381,7 @@ Piezas de apoyo: migas, plegable, `Item` y separador.
 - **Card – Objeto (lista, compra, recibo, tienda)** (`ObjectCard`): Un solo orden: título y estado o menú, nota, etiquetas, cifra y datos, y pie con contador a la izquierda y enlace a la derecha. Si la tarjeta es navegable, el enlace del pie cubre toda la tarjeta y el menú queda por encima. Sin ítems, el pie lo dice en palabras. Compone: `Card size="object"`, `Badge`, `EntityLabel`, `DataFacts`, `InlineCounter`, `ActionLink`, `RowMenu`.
 - **List – Fila de ítem** (`ItemRow`): La fila lee de izquierda a derecha: casilla de 44 px, cantidad en monoespaciada, nombre (dos líneas), nota, tienda y, a la derecha, precio o menú. En una lista la casilla significa «para la próxima compra»; en una compra significa «recogido» y tacha el nombre. Con la compra abierta el precio es el promedio («avg»); cerrada, el del recibo. Sin dato dice «No price yet». Compone: `Item size="xs"`, `Checkbox size="lg"`, `ItemQuantityChip`, `ItemNote`, `EntityLabel`, `RowMenu`.
 - **List – Sección por categoría** (`CategorySection`): Agrupa ítems por categoría en listas, compras y recibos. Cabecera de 52 px con icono (en color de texto, sin color por categoría), título en mayúsculas, conteo (verde al completarse) y chevron. El contenido va en un panel `bg-muted rounded-2xl`. La barra superior lleva el contador y «Collapse All». Compone: `Card size="list"`, `Collapsible variant="section"`, `CategoryHeading`, `ListToolbar`, `ItemRow`.
-- **Toolbar – Acciones de selección** (`SelectionBar`): Aparece al seleccionar filas. En teléfono flota encima de la barra de navegación (y de la barra de compra si hay una); desde `lg` se pega al pie de la tarjeta o del panel. Resumen a la izquierda y acciones a la derecha. En oscuro su color es igual al del fondo y solo la sombra la separa. Los botones de esta muestra son ilustrativos. Compone: `Button`.
+- **Toolbar – Acciones de selección** (`SelectionBar`): Aparece al seleccionar filas. En teléfono flota encima de la barra de navegación (y de la barra de compra si hay una); desde `lg` se pega al pie de la tarjeta o del panel. Resumen a la izquierda y acciones a la derecha. En oscuro su color es igual al del fondo y solo la sombra la separa. `placement`: `card` (default), `panel` (footer of a list), `static` (stays in the flow, for a still picture of the bar). Los botones de esta muestra son ilustrativos. Compone: `Button`.
 - **Form – Elegir una opción con búsqueda** (`ChoiceList`): Se usa dentro de hojas para elegir tienda, lista o ítem. Búsqueda arriba, estado de resultados anunciado (`aria-live`) y filas con radio, nombre, nota y dato a la derecha. La elegida lleva borde primario de 2 px. Compone: `Input type="search"`, `RadioGroup size="choice"`, `FieldLabel variant="card"`, `ScrollArea`.
 - **Empty state – Primer uso** (`EmptyState`): Explica qué falta y ofrece la siguiente acción. La variante de tarjeta lleva un talón (etiqueta y conteo), un recibo fantasma (`receipt`, `list`, `items`, `trip`), título y una sola acción. La barra de escaneo se detiene con movimiento reducido. Compone: `Empty variant="ticket"`, `TornPaper surface="card"`, `GhostReceipt`, `Button`.
 - **Surface – Papel de recibo** (`ReceiptPaper`): La firma visual de la marca: borde inferior dentado, línea perforada y grano de papel. Se usa en landing, autenticación, estados vacíos y pantallas de sistema; no es una tarjeta de trabajo. Rellenos: `ticket`, `sheet`, `receipt`, `empty`. Compone: `TornPaper`, `Perforation`, utilidades `receipt-torn` y `paper-grain`.
@@ -388,6 +396,15 @@ Piezas de apoyo: migas, plegable, `Item` y separador.
 - **Sheet – Compartir una lista** (`ShareList`): Enlace de invitación (crear, copiar, regenerar, revocar) y personas con acceso. Revocar y quitar a alguien se confirman. Copiado cambia el botón a `secondary` con una marca. Los textos de la muestra son ilustrativos. Compone: `SheetDialog`, `Button`, `InitialsAvatar`, `Badge`, `ConfirmSheet`.
 - **Form – Iniciar sesión y crear cuenta** (`AuthForm`): Sobre papel térmico (en oscuro, sobre `bg-card`): conmutador Sign In / Sign Up, Google, separador perforado, campos de 44 px, ver contraseña y una sola acción `cta`. Los errores del servidor salen en una alerta arriba. En escritorio comparte pantalla con la fotografía. Compone: `Button variant="paper-segment|paper-outline|cta"`, `Input variant="on-paper" size="lg"`, `Perforation`.
 
+### Marketing surfaces
+
+The landing (`/`) is the thermal-paper world and follows every foundation and rule except where UD-1 to UD-3 say otherwise.
+- **UD-1 allows arbitrary values only for:** fluid `clamp()` headline sizes and their paired phone sizes with line height and tracking (down to -0.06em for display figures, -0.04em for headlines; hero at most 96px), the closing price and money stamp; the type inside the printed receipt picture; rotations, percentage widths and offsets, `ch`/`em` measures, custom grid templates and breakpoints, phone frame radii, 1.5px ruled lines and image masks. Body copy, labels (`MonoLabel size="sm"` for 11px stubs), control text, spacing between blocks and app pictures keep the theme scale.
+- **UD-2 implementation:** scoped rules under `[data-testid='marketing-root']` in `src/app/(marketing)/marketing.css`, the one allowed stylesheet exception. Contrast: primary on paper 6.24, paper-sunken 5.66, card 6.75, secondary 6.08; inverse-action on night 10.04.
+- **UD-3 implementation:** `forcedTheme` in `src/providers/theme-provider.tsx`, for `/`, `/privacy` and `/terms`.
+- **SkipLink** (`src/components/marketing/skip-link.tsx`): first keyboard stop, `not-focus-within:sr-only`, `Button asChild size="xl"` to `#main-container`.
+- One blue per view means action or checked. App pictures use the app's components with example data, are `aria-hidden` and `inert`, and are labelled as example data where they show figures. Copy lives in `src/data/constants/landing.ts`.
+
 ## Guidelines
 
 **Creating a new component**
@@ -398,7 +415,7 @@ Piezas de apoyo: migas, plegable, `Item` y separador.
 5. Si falta un token, variante o clase, dilo como decisión abierta; no lo crees.
 6. Al terminar el trabajo de UI, ejecuta el gate (`/build-app-design-system gate`) o revisa el resultado contra Rules.
 
-**Accesibilidad:** WCAG 2.2 AA; objetivo táctil de 44px; foco visible; texto de entrada de 16px en teléfono; el color nunca es la única señal; `aria-label` en botones de solo icono; respetar `prefers-reduced-motion`.
+**Accesibilidad:** WCAG 2.2 AA; objetivo táctil de 44px; foco visible (UD-2 on marketing pages, which also offer a skip link); texto de entrada de 16px en teléfono; el color nunca es la única señal; `aria-label` en botones de solo icono; respetar `prefers-reduced-motion`.
 
 **Do:** volver como “Back to {parent}”; botones en Title Case que dicen lo que hacen; estados vacíos con una salida.
 **Don't:** más de un primario por vista; tarjetas anidadas; emoji; recolorear el logo.

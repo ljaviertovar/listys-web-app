@@ -5,24 +5,24 @@ primary_target: "src/components/marketing/landing-page"
 related_targets: ["src/app/(marketing)/page.tsx"]
 ---
 
-Scope: the public marketing landing page at `/` — hero, how-it-works, shared lists, FAQ, final CTA. Visitor mode: Persuade.
+Scope: the public marketing landing page at `/`: hero, receipt band, money, memory, how it works, shared lists, FAQ, closing CTA. Visitor mode: Persuade. Rewritten 2026-12-01 to describe the shipped thermal-paper build; the earlier "pile" contract is retired.
 
-Audience: a household shopper who already owns the problem — a drawer or pocket full of paper receipts and a list they retype every week. Job on this page: understand in one viewport that a photographed receipt becomes an editable, reusable list, and create a free account. Single action: `Create free account` (Google sign-in). No pricing, no second CTA, no demo gate.
+Audience: a household shopper who buys the same things across several stores, keeps paper receipts, retypes lists and does not really know what the month costs. Job on this page: understand that a receipt they already have becomes a reviewed, reusable list and a memory of prices, stores and spending, and create a free account.
 
-Proof allowed: the product UI itself. Forbidden and removed: `1k+ users`, `5k+ receipts processed`, `4.9/5 App Store rating`, `10+ shared groups`. The 99% figure ships only as a commitment next to the review step, never as a measured statistic.
+Action: one primary action, `Create Free Account` (email or Google), repeated after the money proof and at the close. A ghost anchor link, `See How It Works`, may sit beside it in the hero; nothing else competes. Privacy and Terms are linked in the footer and under the closing action. No pricing, no demo gate.
+
+Proof allowed: the product UI itself, rebuilt from the app's real components; figures in mock-ups are illustrative and labelled as such. Every claim must map to a shipped capability in PRODUCT.md (next-trip checks, Prices by Store and This Month spending are shipped; predicting what is running out, restock notifications, live prices and fully offline shopping are not). Forbidden: `1k+ users`, `5k+ receipts processed`, `4.9/5 App Store rating`, `10+ shared groups`, testimonials, logos. The 99% figure ships only as a commitment next to the review step, never as a measured statistic. Sharing is real and shown, but secondary.
 
 Copy is English, held in `src/data/constants/landing.ts` so a Spanish switch needs no layout work.
 
 ## Direction contract
 
-THESIS: Many pieces of paper become one living list. The page argues by subtraction — it opens on the visitor's actual mess, resolves it once, and never repeats the claim. It refuses the category default this page previously shipped: a centred gradient headline over a phone orbited by floating capability badges, followed by a grid of equal icon-heading-text cards.
+THESIS: A till receipt, read once, becomes household memory. The page is itself a receipt: it prints the promise, shows the cryptic till lines turning into a clean list, then itemises what that memory gives back (prices and spending, what it remembers, how to start, sharing) and closes on a "$0.00" total.
 
-OWN-WORLD: DESIGN.md's paper, ink and scan beam, unchanged. Canvas `#F8FAFC` washing to `#F4F8FF`, paper `#FFFFFF` for every working surface, ink `#0F172A`, action blue `#2563EB` for the single CTA and selection, scan cyan `#38BDF8` only on the one seam that crosses the pile, collaboration violet `#7C3AED` only where people appear. Plus Jakarta Sans for voice, IBM Plex Mono for merchant metadata, amounts, timestamps and counts. Receipt slips carry a notched bottom edge; ordinary cards never do. Hairline borders before shadows; no mesh gradient, no gradient text, no eyebrow labels.
+OWN-WORLD: the thermal paper world in DESIGN.md (root), built from the `paper-*` tokens in `docs/design/DESIGN.md`. Bricolage Grotesque display, Source Sans 3 copy, IBM Plex Mono for everything a receipt prints. Perforated section breaks, dotted-leader tallies with a ruled total, receipt numbering ("No. 0001") only inside the printed receipt pictures and no section numbers or kickers above headings, a decorative barcode. Blue only for the primary action and checked state; entity colours follow the DS (store violet, receipt cyan). No gradient text, no mesh gradients, no floating capability badges, no grid of equal icon cards.
 
-STORY: The visitor sees their own drawer of receipts, watches one of them resolve into an organised list inside a phone, understands that they review every line before it saves, sees the list absorb more receipts and keep what the household buys, sees three people shopping one live list, and creates an account.
+STORY: promise and tally → receipt band (raw till code next to the cleaned row) → money (prices by store, spending this month) → memory (what the list keeps from trip to trip) → how it works in three steps with the review step → several people on one live list → three honest answers → the closing total and the action.
 
-FIRST VIEWPORT: Left half, ink headline `A drawer full of receipts. One list that remembers.` at display scale, one paragraph, the primary action, and a mono line naming what was just read. Right half, an iPhone frame holding the extracted list — categories, quantity chips, progress header. Between and behind them, a scatter of six receipt slips at shallow rotations; the largest, a twelve-line MARKET FRESH receipt, sits under a single cyan seam and is the one whose items fill the phone. The seam runs once and stops.
+FIRST VIEWPORT: left, mono label row ("Receipt → list · No. 0001 · Free"), the ink headline `Never write the same shopping list twice.` at display scale with "twice." struck through in blue, one paragraph, the primary action and the anchor link, and on desktop a dotted-leader tally ending in `Items added without your review: 0`. Right, a tilted receipt behind a phone holding that receipt's items as a trip in progress. A sky scan beam sweeps the receipt on a loop; under reduced motion it stops at a fixed position.
 
-FORM: The pile, dealt as candidate 7 of seven ranked structures; seed key `0d098123`, surface scope, Persuade mode. The user locked it and amended it: keep the iPhone frame, and give the receipts more lines with one long receipt as the scanned source.
-
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+FINISH: claims verified against PRODUCT.md, copy routed through `landing.ts`, reduced-motion final states, WCAG 2.2 AA on paper tokens.

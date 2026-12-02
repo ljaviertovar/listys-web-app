@@ -1,4 +1,5 @@
 export { HeroPhone } from './hero-phone'
+export { ListRowMock, type ListRowMockData } from './list-row-mock'
 export { PricesByStoreMock } from './prices-by-store-mock'
 export { ReceiptPaper } from './receipt-paper'
 export { SharedTripMock } from './shared-trip-mock'

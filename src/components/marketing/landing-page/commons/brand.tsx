@@ -16,7 +16,7 @@ export function Brand({ tone = 'ink', testId = 'landing-brand-link' }: BrandProp
 			data-testid={testId}
 			href='/'
 			className={cn(
-				'focus-ring flex min-h-11 items-center gap-2 rounded-md font-brand text-[19px] font-semibold tracking-[-0.03em] [&_svg]:size-6 [&_svg]:shrink-0',
+				'flex min-h-11 items-center gap-2 rounded-md font-brand text-xl font-semibold tracking-tight [&_svg]:size-6 [&_svg]:shrink-0',
 				tone === 'ink' ? 'text-paper-ink' : 'text-white',
 			)}
 		>

@@ -53,7 +53,6 @@ strings. The inventory maps directly to [`src/app/api/v1/`](../../src/app/api/v1
 | `/base-lists/{baseListId}` | GET, PATCH, DELETE | Read, update, or delete a list. DELETE returns `409 CONFLICT` while the list has an active trip. Each item in a list read includes its usual-store summary. Shared reads are experimental. |
 | `/base-lists/{baseListId}/items` | POST | Create an item; list ID comes from the path. |
 | `/base-lists/{baseListId}/items` | PATCH | Check or uncheck items for the next trip in one request: strict body `{ "changes": [{ "item_id", "needed" }] }`, 1–250 entries, each item once. Returns `{ "data": { "updated" } }`, the rows that changed; sending the same body again is safe. See [next-trip checks](#next-trip-checks). |
-| `/base-list-items` | GET | `?filter=likely_needed` reads up to 10 due items from the caller's own lists. |
 | `/spending` | GET | `?from=<ISO datetime with offset>&to=<ISO datetime with offset>` returns the caller's known spending totals for a range of at most 92 days. |
 | `/base-list-items/{itemId}` | PATCH, DELETE | Update/delete an item; PATCH can set or clear its usual store. |
 | `/shopping-sessions` | GET, POST | History/default completed read, or create a session optionally scoped to a store. `?status=active` returns the most recent visible active session. |
@@ -109,13 +108,10 @@ The web client groups taps before calling this operation; see
 [client synchronization](../architecture/architecture.md#next-trip-check-synchronization). To start a trip with the
 checked items, `POST /shopping-sessions` accepts `only_needed` (see [request boundaries](#request-boundaries)).
 
-### Likely-needed items
+### Likely-needed items (removed)
 
-`GET /api/v1/base-list-items?filter=likely_needed&limit=5` returns `{ "data": [...], "meta": { "limit": 5, "has_history": true } }`.
-`filter` is required and only accepts `likely_needed`; `limit` is an integer from 1 to 10 and defaults to 5. The DTO
-contains `id`, `name`, `base_list: { id, name }`, `usual_store: { id, name } | null`, `interval_days`, and `days_since`.
-The response uses the caller's owned lists only. Invalid/missing filters or limits return `422`; an unauthenticated
-request returns `401`. The cadence and cutoff rules are listed in [reference limits](limits.md#likely-needed-items).
+`GET /api/v1/base-list-items?filter=likely_needed` was removed on 2026-11-28 (`06a64a0`) together with the dashboard
+card that used it. `/base-list-items/{itemId}` is unaffected.
 
 ### Spending and store visits
 

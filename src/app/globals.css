@@ -18,6 +18,10 @@
   --primary-foreground: oklch(0.97 0.014 254.604);
   --secondary: #F2F2EF;
   --secondary-foreground: #15171B;
+  /* The blue tint of the secondary button. */
+  --button-secondary: #DCE6FC;
+  --button-secondary-hover: #CFDDFA;
+  --button-secondary-foreground: #1E40AF;
   --muted: #F3F3F0;
   --muted-foreground: #6A6A67;
   --accent: #F2F2EF;
@@ -101,6 +105,9 @@
   --primary-foreground: oklch(0.97 0.014 254.604);
   --secondary: #2A2927;
   --secondary-foreground: #F5F5F2;
+  --button-secondary: var(--secondary);
+  --button-secondary-hover: var(--secondary);
+  --button-secondary-foreground: var(--secondary-foreground);
   --muted: #2A2927;
   --muted-foreground: #A3A29F;
   --accent: #2A2927;
@@ -169,6 +176,9 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-button-secondary: var(--button-secondary);
+  --color-button-secondary-hover: var(--button-secondary-hover);
+  --color-button-secondary-foreground: var(--button-secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);

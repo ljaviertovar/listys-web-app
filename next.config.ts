@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  turbopack: {
+    root: process.cwd(),
+  },
   // Isolated browser verification can run alongside the normal development server.
   distDir: process.env.E2E_NEXT_DIST_DIR || '.next',
   experimental: {

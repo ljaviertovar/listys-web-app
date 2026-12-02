@@ -2,7 +2,7 @@
 
 ## Purpose
 Dar a una cuenta nueva un solo camino, en orden y derivado de sus datos, hasta que la aplicación tiene con qué trabajar: una
-lista, una compra hecha y recibos suficientes para sugerir qué hace falta.
+lista, una compra hecha y tres recibos subidos.
 
 ## Requirements
 

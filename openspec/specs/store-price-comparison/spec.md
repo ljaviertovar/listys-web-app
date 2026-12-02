@@ -100,7 +100,7 @@ sin desplazamiento horizontal, y nombres de tienda largos truncados con el texto
 ### Requirement: The prices sheet shows how the item is bought
 
 La hoja "Prices by Store" SHALL abrir con la tienda habitual del artículo como entidad y si es automática o elegida ("Usual
-store · automatic"), tres cifras ("Times bought", "Between trips" con el intervalo medio de la regla de Likely Needed y
+store · automatic"), tres cifras ("Times bought", "Between trips" con el intervalo medio entre compras y
 "Last bought"), la sección "Last price by store" con "Only prices from your own receipts." y las etiquetas "Cheapest" y
 "Usual" en sus filas, y "Change Usual Store" al final.
 

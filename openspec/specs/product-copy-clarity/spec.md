@@ -89,11 +89,6 @@ Las explicaciones y promesas SHALL corresponder a controles y resultados disponi
 - **WHEN** la revisión ofrece vincular una línea a un artículo parecido
 - **THEN** el texto la presenta como posible coincidencia por parecido de nombre que solo se aplica si el usuario la elige
 
-#### Scenario: Likely needed wording
-
-- **WHEN** el dashboard muestra artículos probablemente necesarios
-- **THEN** el texto da los hechos de cada uno (cada cuánto suele comprarse y hace cuánto se compró) sin prometer avisos, predicciones ni certeza
-
 ### Requirement: Receipt lifecycle states are distinct
 
 El copy SHALL distinguir subida, espera, lectura, revisión y adición a una lista. Un procesamiento finalizado MUST evitar afirmar que el usuario ya revisó o guardó los artículos en una lista. El progreso de duración desconocida MUST evitar porcentajes o tiempos inventados.

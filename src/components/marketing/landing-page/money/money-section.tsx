@@ -1,23 +1,10 @@
-import { LearnList, MonoLabel, SectionHead, SectionWrapper, type LearnListEntry } from '../commons'
-import { PricesByStoreMock, SpendMonthMock } from '../mockups'
+import { ArrowRight02Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 
-const LEARNS: LearnListEntry[] = [
-	{
-		mark: '%',
-		title: 'Where it is cheaper',
-		text: 'Each item keeps the last price at every store you bought it, per unit too, and marks the cheapest.',
-	},
-	{
-		mark: '∑',
-		title: 'What a month costs',
-		text: 'Spend by store and by category, with the change from the month before and the average receipt.',
-	},
-	{
-		mark: '↻',
-		title: 'How you shop',
-		text: 'How many times you bought an item, the days between trips and the last time, so habits show up on their own.',
-	},
-]
+import { LANDING_CTA, LANDING_MONEY } from '@/data/constants'
+
+import { ButtonLink, LearnList, MonoLabel, SectionHead, SectionWrapper } from '../commons'
+import { PricesByStoreMock, SpendMonthMock } from '../mockups'
 
 // A deeper drop under the two app cards so they read as screens lifted off the paper.
 const LIFT = 'rounded-4xl shadow-xl'
@@ -31,17 +18,12 @@ export function MoneySection() {
 		>
 			<div data-reveal>
 				<SectionHead
-					number='01 — What it adds up to'
-					title={
-						<>
-							Know what it costs, and <span className='text-primary'>where it costs less.</span>
-						</>
-					}
-					description='Every receipt you keep is also a price list. Listys adds them up into what each month costs, where the money goes, and which store sells each item for less.'
+					title={LANDING_MONEY.title}
+					description={LANDING_MONEY.body}
 					testId='landing-money-head'
 				/>
 			</div>
-			<div className='grid items-start gap-10 md:grid-cols-2 min-[67.5rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.82fr)] min-[67.5rem]:gap-8 [&>*]:min-w-0'>
+			<div className='grid items-start gap-10 md:grid-cols-2 md:gap-12 min-[67.5rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.82fr)] min-[67.5rem]:gap-8 [&>*]:min-w-0'>
 				<div
 					data-reveal
 					className='relative mb-10 md:mb-0'
@@ -50,31 +32,31 @@ export function MoneySection() {
 						as='p'
 						className='mb-2.5 px-1'
 					>
-						On every item
+						{LANDING_MONEY.itemCaption}
 					</MonoLabel>
 					<div
 						aria-hidden='true'
 						inert
-						className='rounded-t-3xl rounded-b-[18px]'
+						className='rounded-t-3xl rounded-b-2xl'
 					>
 						<PricesByStoreMock />
 					</div>
 					<p
 						data-testid='landing-money-stamp'
-						className='absolute -bottom-[58px] right-3 z-10 flex rotate-4 flex-col gap-0.5 rounded-[14px] bg-primary px-3.5 py-3 text-primary-foreground shadow-lg md:right-7 md:-bottom-[62px]'
+						className='absolute -bottom-14.5 right-3 z-10 flex rotate-4 flex-col gap-0.5 rounded-xl border-[1.5px] border-dashed border-foreground bg-card px-3.5 py-3 text-card-foreground shadow-lg md:right-7 md:-bottom-15.5'
 					>
 						<MonoLabel
-							size='xs'
-							tone='on-accent'
+							size='sm'
+							tone='card-muted'
 						>
-							Same dozen
+							{LANDING_MONEY.stamp.above}
 						</MonoLabel>
-						<b className='font-display text-[22px] leading-[1.05] tracking-[-0.02em]'>$0.51 less</b>
+						<b className='font-display text-xl leading-[1.05] tracking-[-0.02em]'>{LANDING_MONEY.stamp.value}</b>
 						<MonoLabel
-							size='xs'
-							tone='on-accent'
+							size='sm'
+							tone='store'
 						>
-							at No Frills
+							{LANDING_MONEY.stamp.below}
 						</MonoLabel>
 					</p>
 				</div>
@@ -86,7 +68,7 @@ export function MoneySection() {
 						as='p'
 						className='mb-2.5 px-1'
 					>
-						On the dashboard
+						{LANDING_MONEY.dashboardCaption}
 					</MonoLabel>
 					<div
 						aria-hidden='true'
@@ -101,12 +83,35 @@ export function MoneySection() {
 					className='md:col-span-2 min-[67.5rem]:col-span-1 min-[67.5rem]:mt-6'
 				>
 					<LearnList
-						entries={LEARNS}
+						entries={LANDING_MONEY.learns}
 						testId='landing-money-learns'
+						className='md:grid md:grid-cols-3 md:gap-x-8 min-[67.5rem]:block'
 					/>
-					<p className='mt-5 text-[15.5px] leading-[1.55] text-paper-text'>
-						Nothing is scraped or guessed: the more receipts you keep, the sharper it gets.
-					</p>
+					<p className='mt-5 text-base leading-normal text-paper-text'>{LANDING_MONEY.footnote}</p>
+					<div
+						data-testid='landing-money-cta'
+						className='mt-10 flex flex-col items-start gap-3'
+					>
+						<ButtonLink
+							href={LANDING_CTA.href}
+							size='2xl'
+							testId='landing-money-cta-button'
+							className='w-full md:w-auto'
+						>
+							{LANDING_CTA.label}
+							<HugeiconsIcon
+								icon={ArrowRight02Icon}
+								strokeWidth={2}
+								data-icon='inline-end'
+							/>
+						</ButtonLink>
+						<MonoLabel
+							as='p'
+							className='w-full text-center md:w-auto md:text-left'
+						>
+							{LANDING_MONEY.ctaNote}
+						</MonoLabel>
+					</div>
 				</div>
 			</div>
 		</SectionWrapper>
