@@ -8,18 +8,20 @@ vi.mock('@/lib/config/ocr', () => ({ getOCRFunctionURL: () => 'https://functions
 const START = '2026-11-20T12:00:00.000Z'
 
 function setup() {
-  const { supabase, fromMocks } = createSupabaseMock({ tables: { tickets: { data: null, error: null } } })
+  const { supabase, fromMocks } = createSupabaseMock({ tables: { tickets: { data: { store_name: 'Market', purchase_date_by_user: false, ocr_attempts: 0 }, error: null } } })
   return { supabase: supabase as unknown as Parameters<typeof requestTicketOcr>[0], tickets: fromMocks.tickets }
 }
 
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe('bounded receipt reading', () => {
   it('aborts an unresponsive server and persists a safe failed state for this attempt only', async () => {
     vi.useFakeTimers()
+    vi.stubEnv('GEMINI_API_KEY', 'test-key')
     const { supabase, tickets } = setup()
     let signal: AbortSignal | undefined
     vi.stubGlobal('fetch', vi.fn((_url, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
@@ -39,6 +41,7 @@ describe('bounded receipt reading', () => {
   })
 
   it.each(['network', 'rejected'])('does not expose provider errors on a %s failure', async kind => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key')
     const { supabase, tickets } = setup()
     const fetchMock = kind === 'network'
       ? vi.fn().mockRejectedValue(new Error('secret-bearing provider URL'))
@@ -51,10 +54,15 @@ describe('bounded receipt reading', () => {
 
   it('leaves a successful read untouched and releases its deadline', async () => {
     vi.useFakeTimers()
+    vi.stubEnv('GEMINI_API_KEY', 'test-key')
     const { supabase, tickets } = setup()
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}')))
+    const geminiResponse = { candidates: [{ content: { parts: [{ text: JSON.stringify({ items: [{ name: 'Apples', quantity: 1, unit: 'unit', price: 2 }] }) }] } }] }
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response('image', { headers: { 'content-type': 'image/jpeg' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(geminiResponse))))
     await requestTicketOcr(supabase, 'user-1', 'ticket-1', ['https://signed.test'], START)
-    expect(tickets.update).not.toHaveBeenCalled()
+    expect(tickets.update).toHaveBeenCalledWith(expect.objectContaining({ ocr_status: 'completed' }))
+    expect(tickets.update).not.toHaveBeenCalledWith(expect.objectContaining({ ocr_status: 'failed' }))
     expect(vi.getTimerCount()).toBe(0)
   })
 })

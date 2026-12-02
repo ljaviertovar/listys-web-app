@@ -7,7 +7,7 @@ import { agreeOnPurchaseDate, parseOcrPayload, purchaseDateToStore, receiptMetad
 import { OCR_PROCESSING_TIMEOUT_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '../_shared/ocr-policy.ts'
 
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY')!
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
+const SUPABASE_URL = Deno.env.get('NEXT_PUBLIC_SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 
 interface RequestBody {
@@ -301,7 +301,8 @@ serve(async (req) => {
       console.log('[DEBUG] Updating ticket to failed state...');
       const { error: failError } = await supabase.from('tickets').update({
         ocr_status: 'failed',
-        ocr_error: signal.aborted ? OCR_TIMEOUT_MESSAGE : OCR_UNAVAILABLE_MESSAGE
+        ocr_error: signal.aborted ? OCR_TIMEOUT_MESSAGE : OCR_UNAVAILABLE_MESSAGE,
+        processed_at: new Date().toISOString(),
       }).eq('id', ticketId);
 
       if (failError) {
