@@ -1,7 +1,9 @@
 import { ApiServiceError, ErrorCode } from '@/lib/api/http'
-import { getOCRFunctionURL } from '@/lib/config/ocr'
 import { OCR_REQUEST_TIMEOUT_MS, OCR_STALE_AFTER_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '@/lib/config/ocr-policy'
 import type { createAuthenticatedClient } from '@/lib/api/auth'
+import { extractGeminiText, fetchWithRetry } from '../../../../supabase/functions/_shared/ocr-outcome'
+import { RECEIPT_LINE_ITEM_INSTRUCTIONS } from '../../../../supabase/functions/_shared/receipt-items'
+import { agreeOnPurchaseDate, parseOcrPayload, purchaseDateToStore, receiptMetadataInstructions } from '../../../../supabase/functions/_shared/receipt-store'
 
 type Supabase = Awaited<ReturnType<typeof createAuthenticatedClient>>['supabase']
 
@@ -24,14 +26,8 @@ export async function requestTicketOcr(supabase: Supabase, userId: string, ticke
   const timer = setTimeout(() => controller.abort(), OCR_REQUEST_TIMEOUT_MS)
   let message = OCR_UNAVAILABLE_MESSAGE
   try {
-    const response = await fetch(getOCRFunctionURL(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` },
-      body: JSON.stringify({ ticketId, imageUrls, imageUrl: imageUrls[0] }),
-      signal: controller.signal,
-    })
-    await response.body?.cancel()
-    if (response.ok) return
+    await runGeminiTicketOcr(supabase, userId, ticketId, imageUrls, attemptStartedAt, controller.signal)
+    return
   } catch {
     if (controller.signal.aborted) message = OCR_TIMEOUT_MESSAGE
   } finally {
@@ -46,4 +42,43 @@ export async function requestTicketOcr(supabase: Supabase, userId: string, ticke
     .in('ocr_status', ['pending', 'processing'])
   if (error) throw new ApiServiceError(503, ErrorCode.INTERNAL_ERROR, 'Unable to save receipt progress. Please refresh and try again.')
   throw new ApiServiceError(503, ErrorCode.INTERNAL_ERROR, message)
+}
+
+type ReceiptItem = { name: string; quantity: number; unit: string; price: number | null; category: string | null }
+
+async function runGeminiTicketOcr(supabase: Supabase, userId: string, ticketId: string, imageUrls: string[], attemptStartedAt: string, signal: AbortSignal) {
+  const apiKey = process.env.GEMINI_API_KEY
+  if (!apiKey) throw new Error('OCR provider is not configured')
+  const { data: ticket, error: ticketError } = await supabase.from('tickets').select('store_name, purchase_date_by_user, ocr_attempts').eq('id', ticketId).eq('user_id', userId).single()
+  if (ticketError || !ticket) throw new Error('Receipt not found')
+  const { data: processing, error: processingError } = await supabase.from('tickets').update({ ocr_status: 'processing', ocr_attempts: (ticket.ocr_attempts ?? 0) + 1 }).eq('id', ticketId).eq('user_id', userId).eq('processed_at', attemptStartedAt).eq('ocr_status', 'pending').select('id').maybeSingle()
+  if (processingError || !processing) throw new Error('Receipt attempt is no longer current')
+  const results = await Promise.all(imageUrls.map(async (imageUrl, index) => {
+    const prompt = `You are a strict receipt extractor. Extract every product into JSON. RULES: Never use null for quantity/unit (default to 1 and "unit").\n${RECEIPT_LINE_ITEM_INSTRUCTIONS}\nITEM SCHEMA: {"name":"string","category":"string","quantity":number,"unit":"string","price":number|null}\n${receiptMetadataInstructions(index, imageUrls.length)}`
+    const imageResponse = await fetch(imageUrl, { signal })
+    if (!imageResponse.ok) throw new Error('Could not load receipt image')
+    const bytes = new Uint8Array(await imageResponse.arrayBuffer())
+    let binary = ''
+    for (const byte of bytes) binary += String.fromCharCode(byte)
+    const response = await fetchWithRetry(() => fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=' + apiKey, {
+      method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: imageResponse.headers.get('content-type') ?? 'image/jpeg', data: btoa(binary) } }] }], generationConfig: { temperature: 0, response_mime_type: 'application/json', media_resolution: 'MEDIA_RESOLUTION_HIGH' } }),
+    }), { signal })
+    if (!response.ok) throw new Error(`Gemini returned HTTP ${response.status}`)
+    const answer = extractGeminiText(await response.json())
+    if ('reason' in answer) throw new Error(answer.reason)
+    return parseOcrPayload(answer.text)
+  }),)
+  const items = results.flatMap(result => result.items as ReceiptItem[])
+  if (!items.length) throw new Error('No receipt items were extracted')
+  const rows = items.map(item => ({ ticket_id: ticketId, name: String(item.name || 'Unknown'), quantity: Number(item.quantity) || 1, unit: String(item.unit || 'unit'), price: typeof item.price === 'number' ? item.price : null, category: item.category }))
+  const { data: current } = await supabase.from('tickets').select('id').eq('id', ticketId).eq('user_id', userId).eq('processed_at', attemptStartedAt).eq('ocr_status', 'processing').maybeSingle()
+  if (!current) throw new Error('Receipt attempt is no longer current')
+  const { error: deleteError } = await supabase.from('ticket_items').delete().eq('ticket_id', ticketId)
+  if (deleteError) throw deleteError
+  const { error: insertError } = await supabase.from('ticket_items').insert(rows)
+  if (insertError) throw insertError
+  const date = purchaseDateToStore(agreeOnPurchaseDate(results.map(result => result.purchaseDate)), ticket?.purchase_date_by_user === true)
+  const { error } = await supabase.from('tickets').update({ ocr_status: 'completed', total_items: rows.length, total_amount: results.at(-1)?.total ?? null, ocr_error: null, processed_at: new Date().toISOString(), ...(date ? { purchase_date: date } : {}), ...(!ticket.store_name && results[0]?.storeName ? { store_name: results[0].storeName } : {}) }).eq('id', ticketId).eq('user_id', userId).eq('processed_at', attemptStartedAt).eq('ocr_status', 'processing')
+  if (error) throw error
 }
