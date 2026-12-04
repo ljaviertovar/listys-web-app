@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/components/app/system-page/receipt-paper.tsx"
+        ],
+        "createdAt": "2026-12-04T15:13:31.691Z",
+        "reason": "Claude triage: the flagged spans are the four L-shaped camera viewfinder corner brackets of the 'blurred' receipt drawing (aria-hidden illustration from the receipt-error design canvas), not cards with an accent border"
+      }
+    ]
+  }
+}

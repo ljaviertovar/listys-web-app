@@ -8,7 +8,12 @@ interface SystemPageProps extends Omit<ComponentProps<'div'>, 'title'> {
 	/** The page owns the whole viewport and shows the Listys lockup; inside the app the top bar already shows the mark. */
 	fullScreen?: boolean
 	paper: ReactNode
+	/** A short label in the paper's mono above the title, toned like the paper's badge, for a state that needs naming. */
+	eyebrow?: { label: string; tone: 'error' | 'warning' | 'info' }
 	title?: ReactNode
+	/** A page owns its h1; a state shown inside a page that already has one uses an h2. */
+	headingLevel?: 1 | 2
+	titleId?: string
 	titleRef?: Ref<HTMLHeadingElement>
 	description?: ReactNode
 	actions?: ReactNode
@@ -24,7 +29,10 @@ export function SystemPage({
 	testId,
 	fullScreen = false,
 	paper,
+	eyebrow,
 	title,
+	headingLevel = 1,
+	titleId,
 	titleRef,
 	description,
 	actions,
@@ -33,6 +41,7 @@ export function SystemPage({
 	children,
 	...rest
 }: SystemPageProps) {
+	const Heading = headingLevel === 1 ? 'h1' : 'h2'
 	return (
 		<div
 			data-testid={testId}
@@ -54,14 +63,29 @@ export function SystemPage({
 					</div>
 				) : null}
 				<div className={cn(fullScreen && 'mt-5.5')}>{paper}</div>
+				{eyebrow ? (
+					<p
+						data-testid={`${testId}-eyebrow`}
+						className={cn(
+							'mt-8 font-mono text-[11px] leading-4 font-medium tracking-[0.1em] uppercase',
+							eyebrow.tone === 'error' ? 'text-feedback-error' : eyebrow.tone === 'warning' ? 'text-feedback-warning' : 'text-feedback-info',
+						)}
+					>
+						{eyebrow.label}
+					</p>
+				) : null}
 				{title ? (
-					<h1
+					<Heading
+						id={titleId}
 						ref={titleRef}
 						tabIndex={titleRef ? -1 : undefined}
-						className='mt-8 text-2xl leading-8 font-bold tracking-tight text-paper-ink outline-none dark:text-foreground'
+						className={cn(
+							'text-2xl leading-8 font-bold tracking-tight text-paper-ink outline-none dark:text-foreground',
+							eyebrow ? 'mt-1.5' : 'mt-8',
+						)}
 					>
 						{title}
-					</h1>
+					</Heading>
 				) : null}
 				{description ? <p className='mt-2 max-w-75 text-base text-paper-text dark:text-muted-foreground'>{description}</p> : null}
 				{actions ? <div className='mt-6 flex w-full flex-col gap-3'>{actions}</div> : null}

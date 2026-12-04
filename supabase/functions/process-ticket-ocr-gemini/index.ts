@@ -1,10 +1,10 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { encode as base64Encode } from 'https://deno.land/std@0.168.0/encoding/base64.ts'
-import { decideOcrOutcome, extractGeminiText, fetchWithRetry } from '../_shared/ocr-outcome.ts'
+import { decideOcrOutcome, extractGeminiText, generateWithModelFallback } from '../_shared/ocr-outcome.ts'
 import { RECEIPT_LINE_ITEM_INSTRUCTIONS } from '../_shared/receipt-items.ts'
 import { agreeOnPurchaseDate, parseOcrPayload, purchaseDateToStore, receiptMetadataInstructions } from '../_shared/receipt-store.ts'
-import { OCR_PROCESSING_TIMEOUT_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '../_shared/ocr-policy.ts'
+import { OCR_MODELS, OCR_PROCESSING_TIMEOUT_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '../_shared/ocr-policy.ts'
 
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY')!
 const SUPABASE_URL = Deno.env.get('NEXT_PUBLIC_SUPABASE_URL')!
@@ -85,13 +85,14 @@ async function processImage(
   const { base64, mimeType } = await getBase64FromUrl(imageUrl, signal);
 
   console.log('[DEBUG] Sending request to Gemini API...');
-  // A busy provider (429, 5xx) or a dropped connection is tried once more before the photo counts as failed.
-  const ocrResponse = await fetchWithRetry(() => fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${GEMINI_API_KEY}`,
+  // A busy, down or slow primary model hands the photo to the fallback model; the last model is tried once more on a
+  // busy answer or a dropped connection before the photo counts as failed. The key goes in a header, never in the URL.
+  const ocrResponse = await generateWithModelFallback(OCR_MODELS, (model, attemptSignal) => fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model.name}:generateContent`,
     {
       method: 'POST',
-      signal,
-      headers: { 'Content-Type': 'application/json' },
+      signal: attemptSignal,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
       body: JSON.stringify({
         contents: [{
           parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64 } }]
@@ -99,11 +100,12 @@ async function processImage(
         generationConfig: {
           temperature: 0,
           response_mime_type: "application/json", // Fuerza JSON puro
-          media_resolution: "MEDIA_RESOLUTION_HIGH"
+          media_resolution: "MEDIA_RESOLUTION_HIGH",
+          thinkingConfig: { thinkingLevel: model.thinkingLevel },
         },
       }),
     }
-  ), { signal });
+  ), { signal, onFallback: (model, reason) => console.warn(`[WARN] Falling back from ${model.name} on image ${imageIndex + 1}:`, reason) });
 
   if (!ocrResponse.ok) {
     const errorText = await ocrResponse.text().catch(() => 'Unable to read error');

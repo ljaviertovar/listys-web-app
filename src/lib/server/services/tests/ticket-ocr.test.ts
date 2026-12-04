@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSupabaseMock } from '@/test/helpers'
-import { OCR_BUSY_MESSAGE, OCR_REQUEST_TIMEOUT_MS, OCR_STALE_AFTER_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '@/lib/config/ocr-policy'
+import { OCR_BUSY_MESSAGE, OCR_MODELS, OCR_REQUEST_TIMEOUT_MS, OCR_STALE_AFTER_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '@/lib/config/ocr-policy'
 import { expireTicketReads, requestTicketOcr } from '../ticket-ocr'
 
 vi.mock('@/lib/config/ocr', () => ({ getOCRFunctionURL: () => 'https://functions.test/ocr' }))
 
 const START = '2026-11-20T12:00:00.000Z'
+const geminiAnswer = { candidates: [{ content: { parts: [{ text: JSON.stringify({ items: [{ name: 'Apples', quantity: 1, unit: 'unit', price: 2 }] }) }] } }] }
 
 function setup() {
   const { supabase, fromMocks } = createSupabaseMock({ tables: { tickets: { data: { store_name: 'Market', purchase_date_by_user: false, ocr_attempts: 0 }, error: null } } })
@@ -13,6 +14,7 @@ function setup() {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
@@ -66,8 +68,72 @@ describe('bounded receipt reading', () => {
     await vi.advanceTimersByTimeAsync(1500)
     await failure
 
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    // Image, primary model once, fallback model and its single retry.
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(fetchMock.mock.calls.slice(1).map(([url]) => String(url).match(/models\/([^:]+)/)?.[1]))
+      .toEqual([OCR_MODELS[0].name, OCR_MODELS[1].name, OCR_MODELS[1].name])
     expect(tickets.update).toHaveBeenCalledWith({ ocr_status: 'failed', ocr_error: OCR_BUSY_MESSAGE })
+  })
+
+  it('falls back to the next model when the primary is overloaded, with low thinking and the key out of the URL', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key')
+    const { supabase, tickets } = setup()
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('image', { headers: { 'content-type': 'image/jpeg' } }))
+      .mockResolvedValueOnce(new Response('high demand', { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(geminiAnswer)))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await requestTicketOcr(supabase, 'user-1', 'ticket-1', ['https://signed.test'], START)
+
+    const [, [primaryUrl], [fallbackUrl, fallbackInit]] = fetchMock.mock.calls
+    expect(primaryUrl).toContain(`models/${OCR_MODELS[0].name}:`)
+    expect(fallbackUrl).toContain(`models/${OCR_MODELS[1].name}:`)
+    expect(String(fallbackUrl)).not.toContain('test-key')
+    expect(fallbackInit.headers).toMatchObject({ 'x-goog-api-key': 'test-key' })
+    expect(JSON.parse(fallbackInit.body).generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' })
+    expect(tickets.update).toHaveBeenCalledWith(expect.objectContaining({ ocr_status: 'completed' }))
+  })
+
+  it('falls back when the primary does not answer within its budget, inside the request deadline', async () => {
+    vi.useFakeTimers()
+    vi.stubEnv('GEMINI_API_KEY', 'test-key')
+    const { supabase, tickets } = setup()
+    let primarySignal: AbortSignal | undefined
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('image', { headers: { 'content-type': 'image/jpeg' } }))
+      .mockImplementationOnce((_url, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+        primarySignal = init.signal as AbortSignal
+        primarySignal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(geminiAnswer)))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const request = requestTicketOcr(supabase, 'user-1', 'ticket-1', ['https://signed.test'], START)
+    await vi.advanceTimersByTimeAsync(OCR_MODELS[0].budgetMs)
+    await request
+
+    expect(OCR_MODELS[0].budgetMs).toBeLessThan(OCR_REQUEST_TIMEOUT_MS)
+    expect(primarySignal?.aborted).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(tickets.update).toHaveBeenCalledWith(expect.objectContaining({ ocr_status: 'completed' }))
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('does not fall back on an answer another model would also reject', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubEnv('GEMINI_API_KEY', 'test-key')
+    const { supabase } = setup()
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('image', { headers: { 'content-type': 'image/jpeg' } }))
+      .mockResolvedValue(new Response('bad request', { status: 400 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(requestTicketOcr(supabase, 'user-1', 'ticket-1', ['https://signed.test'], START))
+      .rejects.toMatchObject({ status: 503, message: OCR_UNAVAILABLE_MESSAGE })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it('leaves a successful read untouched and releases its deadline', async () => {
