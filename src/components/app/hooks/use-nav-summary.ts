@@ -46,21 +46,14 @@ export function useNavSummary({ enabled, sessionId, storeId, refreshKey }: Optio
 			const user = data?.user
 			if (!user) return
 
-			const [lists, receipts] = await Promise.all([
-				supabase.from('base_lists').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
-				supabase
-					.from('tickets')
-					.select('id', { count: 'exact', head: true })
-					.eq('user_id', user.id)
-					.eq('ocr_status', 'completed')
-					.is('base_list_id', null),
-			])
+			const response = await fetch('/api/v1/navigation-summary')
+			const counts = response.ok ? await response.json() as { data: Pick<NavSummary, 'listsCount' | 'receiptsWaiting'> } : null
 
 			if (cancelled) return
 			setSummary({
 				user: summarizeUser(user),
-				listsCount: lists.count ?? null,
-				receiptsWaiting: receipts.count ?? null,
+				listsCount: counts?.data.listsCount ?? null,
+				receiptsWaiting: counts?.data.receiptsWaiting ?? null,
 				progress: null,
 			})
 		}

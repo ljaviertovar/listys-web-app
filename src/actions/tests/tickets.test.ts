@@ -22,7 +22,6 @@ import {
   createBaseListFromTicket,
   deleteTicket,
   assignTicketToGroup,
-  markStuckTicketsAsFailed,
 } from '@/actions'
 import { MAX_ITEMS_PER_BASE_LIST } from '@/lib/config/limits'
 
@@ -56,7 +55,6 @@ describe('Auth guard', () => {
     })],
     ['deleteTicket', () => deleteTicket(TEST_UUID)],
     ['assignTicketToGroup', () => assignTicketToGroup(TEST_UUID, TEST_UUID_2)],
-    ['markStuckTicketsAsFailed', () => markStuckTicketsAsFailed()],
   ])('%s returns Unauthorized', async (_name, fn) => {
     expect(await fn()).toEqual({ error: 'Unauthorized' })
   })
@@ -351,29 +349,5 @@ describe('assignTicketToGroup', () => {
 
     const result = await assignTicketToGroup(TEST_UUID, TEST_UUID_2)
     expect(result).toEqual({ success: true })
-  })
-})
-
-// ────────────────────────────────────
-// markStuckTicketsAsFailed
-// ────────────────────────────────────
-describe('markStuckTicketsAsFailed', () => {
-  it('calls RPC and returns success', async () => {
-    const supabase = setupMock({
-      rpcResults: { mark_stuck_tickets_as_failed: { data: null, error: null } },
-    })
-
-    const result = await markStuckTicketsAsFailed()
-    expect(result).toEqual({ success: true })
-    expect(supabase.rpc).toHaveBeenCalledWith('mark_stuck_tickets_as_failed')
-  })
-
-  it('returns error when RPC fails', async () => {
-    setupMock({
-      rpcResults: { mark_stuck_tickets_as_failed: { data: null, error: { message: 'RPC error' } } },
-    })
-
-    const result = await markStuckTicketsAsFailed()
-    expect(result.error).toBe('RPC error')
   })
 })

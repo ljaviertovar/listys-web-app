@@ -26,6 +26,7 @@ interface Props {
 	itemsFound?: boolean
 	/** When given, the card also holds the receipt's purchase date, editable under the store. */
 	purchaseDate?: PurchaseDateInfo
+	onStoreUpdated?: () => void
 }
 
 /**
@@ -33,9 +34,9 @@ interface Props {
  * to save as a new store, or a store to choose, and the purchase date to check or correct. Optional: nothing else on the
  * receipt waits for either.
  */
-export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, itemsFound = true, purchaseDate }: Props) {
+export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, itemsFound = true, purchaseDate, onStoreUpdated }: Props) {
 	const state = getTicketStoreState({ store, store_suggestion: storeSuggestion, store_name: storeName })
-	const actions = useTicketStore(ticketId)
+	const actions = useTicketStore(ticketId, onStoreUpdated)
 	const busy = actions.pending !== null
 	const sheetOpen = actions.pickerOpen || actions.saveOpen
 	const storeActionsMenu = state.kind === 'confirmed'

@@ -25,7 +25,8 @@ import {
 	TripSyncStatus,
 } from '@/components/features/shopping-sessions'
 import { itemsForSessionProgress } from '@/components/features/shopping-sessions/helpers/split-session-sections'
-import { getShoppingSession } from '@/actions'
+import { getShoppingSession } from '@/lib/server/services/shopping-sessions.service'
+import { sessionIdParamsSchema } from '@/lib/validations/api/common'
 import { buildItemStoreSummary } from '@/components/features/base-lists/items/helpers/item-store-summary'
 import { createClient } from '@/lib/supabase/server'
 import type { TicketSessionCandidate } from '@/lib/api/endpoints'
@@ -56,8 +57,9 @@ export default async function ShoppingRunPage({
 		data: { user },
 	} = await supabase.auth.getUser()
 	if (!user) redirect('/auth/signin')
-	const { data: shoppingSession, error } = await getShoppingSession(runId)
-	if (error || !shoppingSession) notFound()
+	const parsedSession = sessionIdParamsSchema.safeParse({ sessionId: runId })
+	if (!parsedSession.success) notFound()
+	const shoppingSession = await getShoppingSession(parsedSession.data.sessionId).catch(() => notFound())
 	const run = shoppingSession as ShoppingSessionWithItems & {
 		base_list?: { name?: string | null; user_id?: string | null } | null
 		store?: { id: string; name: string } | null

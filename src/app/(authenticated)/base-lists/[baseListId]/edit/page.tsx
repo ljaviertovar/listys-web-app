@@ -15,7 +15,8 @@ import { AddItemSheet } from '@/components/features/list-items'
 import { ShareListDialog } from '@/components/features/sharing'
 import { Badge } from '@/components/ui/badge'
 
-import { getBaseList } from '@/actions'
+import { getBaseList } from '@/lib/server/services/base-lists.service'
+import { baseListIdParamsSchema } from '@/lib/validations/api/common'
 
 import type { BaseListWithItems } from '@/types'
 
@@ -37,11 +38,9 @@ export default async function EditBaseListPage({
 		redirect('/auth/signin')
 	}
 
-	const { data: baseList, error } = await getBaseList(baseListId)
-
-	if (error || !baseList) {
-		notFound()
-	}
+	const parsedList = baseListIdParamsSchema.safeParse({ baseListId })
+	if (!parsedList.success) notFound()
+	const baseList = await getBaseList(parsedList.data.baseListId).catch(() => notFound())
 
 	const isOwner = (baseList as { is_owner?: boolean }).is_owner !== false
 	const baseListWithItems = baseList as BaseListWithItems & { is_default?: boolean; collaborators?: Array<{ id: string }> }

@@ -26,6 +26,7 @@ interface ReceiptDetailsResult {
 
 export function useTripReceiptDetails(ticketId: string, open: boolean) {
 	const [result, setResult] = useState<ReceiptDetailsResult | null>(null)
+	const [revision, setRevision] = useState(0)
 
 	useEffect(() => {
 		if (!open || !ticketId) return
@@ -43,12 +44,16 @@ export function useTripReceiptDetails(ticketId: string, open: boolean) {
 		})
 
 		return () => { current = false }
-	}, [open, ticketId])
+	}, [open, ticketId, revision])
 
 	const currentResult = open && result?.ticketId === ticketId ? result : null
 	return {
 		details: currentResult?.details ?? null,
 		loading: open && currentResult === null,
 		error: currentResult?.error ?? null,
+		refresh: () => {
+			setResult(null)
+			setRevision(value => value + 1)
+		},
 	}
 }

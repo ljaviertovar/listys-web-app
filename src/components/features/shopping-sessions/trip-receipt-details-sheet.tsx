@@ -34,10 +34,10 @@ export function TripReceiptDetailsSheet({
 	shoppingSessionId,
 	testId = 'trip-receipt-details-sheet',
 }: TripReceiptDetailsSheetProps) {
-	const { details, loading, error } = useTripReceiptDetails(ticketId, open)
+	const { details, loading, error, refresh } = useTripReceiptDetails(ticketId, open)
 	const [photoOpen, setPhotoOpen] = useState(false)
 	const imagePaths = details?.image_paths?.length ? details.image_paths : details?.image_path ? [details.image_path] : []
-	const photos = useTicketImageUrls(imagePaths)
+	const photos = useTicketImageUrls(ticketId, imagePaths)
 	const view = usePhotoView(photos.urls.length)
 	// The same name the receipt has on its own screen; "Receipt" alone only while it loads, before its store is known.
 	const receiptName = details ? getReceiptName(details) : 'Receipt'
@@ -88,14 +88,15 @@ export function TripReceiptDetailsSheet({
 									onOpen={() => setPhotoOpen(true)}
 								/>
 							) : null}
-							{unreadable ? <>
-								{noItems && hasStoreDetails && details ? <TicketStoreCard
+							{!unreadable || (noItems && hasStoreDetails) ? <TicketStoreCard
 									ticketId={ticketId}
 									store={details.store ?? null}
 									storeSuggestion={details.store_suggestion ?? null}
 									storeName={details.store_name}
 									itemsFound={!noItems}
+									onStoreUpdated={refresh}
 								/> : null}
+							{unreadable ? <>
 								<TicketUnreadableState
 								ocrError={details.ocr_error}
 								ticketId={ticketId}

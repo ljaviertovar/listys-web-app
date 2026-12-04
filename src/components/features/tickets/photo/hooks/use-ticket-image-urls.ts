@@ -2,10 +2,6 @@
 
 import { useEffect, useState } from 'react'
 
-import { createClient } from '@/lib/supabase/client'
-
-const SIGNED_URL_TTL_SECONDS = 60 * 60
-
 interface TicketImageUrls {
 	urls: string[]
 	loading: boolean
@@ -22,12 +18,12 @@ interface Loaded {
 const NO_URLS: string[] = []
 
 /**
- * Signs the storage paths of a receipt's photos. The row, the full-screen viewer and the compare view all show the same
+ * Loads signed URLs for a receipt's photos. The row, the full-screen viewer and the compare view all show the same
  * photos, so they share one set of signed URLs instead of each asking storage again.
  */
-export function useTicketImageUrls(imagePaths: string[]): TicketImageUrls {
+export function useTicketImageUrls(ticketId: string, imagePaths: string[]): TicketImageUrls {
 	// The server hands over a fresh array every render; the paths themselves are what identify the request.
-	const pathsKey = imagePaths.join('|')
+	const pathsKey = imagePaths.length ? JSON.stringify([ticketId, imagePaths]) : ''
 	const [loaded, setLoaded] = useState<Loaded | null>(null)
 
 	useEffect(() => {
@@ -37,18 +33,10 @@ export function useTicketImageUrls(imagePaths: string[]): TicketImageUrls {
 
 		const loadAll = async () => {
 			try {
-				const supabase = createClient()
-				const signed = await Promise.all(
-					pathsKey.split('|').map(async path => {
-						const { data, error } = await supabase.storage.from('tickets').createSignedUrl(path, SIGNED_URL_TTL_SECONDS)
-						if (error || !data?.signedUrl) {
-							console.error('Error creating signed URL for', path, error)
-							return null
-						}
-						return data.signedUrl
-					}),
-				)
-				if (mounted) setLoaded({ key: pathsKey, urls: signed.filter((url): url is string => url !== null), error: null })
+				const response = await fetch('/api/v1/tickets/' + encodeURIComponent(ticketId) + '/image-urls')
+				if (!response.ok) throw new Error('Failed to load images')
+				const { data } = await response.json() as { data: { urls: string[] } }
+				if (mounted) setLoaded({ key: pathsKey, urls: data.urls, error: null })
 			} catch (err) {
 				console.error('Error loading images:', err)
 				if (mounted) setLoaded({ key: pathsKey, urls: [], error: 'Failed to load images' })
@@ -60,7 +48,7 @@ export function useTicketImageUrls(imagePaths: string[]): TicketImageUrls {
 		return () => {
 			mounted = false
 		}
-	}, [pathsKey])
+	}, [pathsKey, ticketId])
 
 	if (!pathsKey) return { urls: NO_URLS, loading: false, error: null }
 	if (loaded?.key !== pathsKey) return { urls: NO_URLS, loading: true, error: null }

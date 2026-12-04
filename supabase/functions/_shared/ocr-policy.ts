@@ -4,12 +4,15 @@ export const OCR_REQUEST_TIMEOUT_MS = 90_000
 export const OCR_STALE_AFTER_MS = 3 * 60_000
 
 export const OCR_TIMEOUT_MESSAGE = 'Reading took too long. The reading service may be busy or unavailable. Please try again in a few minutes.'
-export const OCR_UNAVAILABLE_MESSAGE = 'The reading service could not be reached or is temporarily unavailable. Please try again in a few minutes.'
+export const OCR_BUSY_MESSAGE = 'Receipt reading is handling more requests than usual. Please try again shortly.'
+const OCR_LEGACY_UNAVAILABLE_MESSAGE = 'The reading service could not be reached or is temporarily unavailable. Please try again in a few minutes.'
+export const OCR_UNAVAILABLE_MESSAGE = 'Receipt reading is temporarily unavailable. Please try again in a few minutes.'
 export const OCR_FAILED_MESSAGE = 'We couldn’t read this receipt. Try again, or upload a clearer photo.'
 
 /** Only approved messages cross the API boundary; historical provider errors can contain secrets. */
 export function safeOcrError(error: string | null): string | null {
   if (!error) return null
-  if (error === OCR_TIMEOUT_MESSAGE || error === OCR_UNAVAILABLE_MESSAGE || error === OCR_FAILED_MESSAGE) return error
+  if (error === OCR_LEGACY_UNAVAILABLE_MESSAGE) return OCR_UNAVAILABLE_MESSAGE
+  if (error === OCR_TIMEOUT_MESSAGE || error === OCR_BUSY_MESSAGE || error === OCR_UNAVAILABLE_MESSAGE || error === OCR_FAILED_MESSAGE) return error
   return OCR_FAILED_MESSAGE
 }

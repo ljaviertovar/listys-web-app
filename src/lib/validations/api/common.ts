@@ -47,6 +47,7 @@ export const ticketsQuerySchema = z.object({
 
 export const shoppingSessionsQuerySchema = z.object({
   status: z.enum(['completed', 'active']).optional(),
+  view: z.literal('summary').optional(),
 })
 
 export const inviteIdParamsSchema = z.object({

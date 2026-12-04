@@ -20,7 +20,7 @@ The repository does not establish configured alerts, a maintenance-mode switch o
 | Sign-in/redirect failure | Auth configuration, callback origin, cookies and failing route. | Correct reviewed configuration; re-authenticate with a test account. |
 | Receipt stuck pending/processing | Status/attempts, signed-URL generation, function availability and provider errors. | Diagnose dispatch first. Retry only after checking state/limits; retry clears extracted items. |
 | Session completed but list did not sync | Completion response and sync RPC error. | Inspect both records before scoped repair; completion and sync are separate writes. |
-| Deleted receipt still occupies storage | Deletion logs and exact affected object paths. | Inspect orphan reports without mutation, then prepare a scoped cleanup plan. |
+| Deleted receipt still occupies storage | Deletion logs and exact affected object paths. | Compare the affected paths against receipt records with read-only queries, then prepare a scoped cleanup plan. |
 | Experimental invite/realtime failure | Link expiry/revocation/uses, membership, RLS and publication. | Validate with isolated accounts; link revocation differs from collaborator removal. |
 
 Receipt dispatch stops after 90 seconds; deployed OCR functions stop provider work after 75 seconds. Failed dispatch
@@ -30,10 +30,7 @@ with the finish time. Historical attempts without that timestamp fall back to `c
 so old uploads are not immediately expired. Upload/retry hosting must support the configured 120-second maximum duration.
 Deploy both OCR functions alongside the web changes to cancel stalled provider requests too.
 
-Maintenance handlers can mark stuck tickets failed or remove orphaned images. These mutate state and may have broader
-scope than the request's user. Inspect the database function and affected records before authorizing execution. Do not
-run cleanup scripts, broad resets or destructive migrations during diagnosis. See
-[`tickets.service.ts`](../../src/lib/server/services/tickets.service.ts) and the [API inventory](../reference/api-v1.md).
+The web API no longer exposes receipt maintenance handlers. The operational script [cleanup-stuck-tickets.mjs](../../scripts/cleanup-stuck-tickets.mjs) calls the recovery RPC directly. Inspect the RPC and affected records before authorizing execution. Do not run cleanup scripts, broad resets or destructive migrations during diagnosis.
 
 ## Containment, restoration and follow-up
 

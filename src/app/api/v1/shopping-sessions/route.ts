@@ -1,15 +1,17 @@
-import { withApiHandler, success } from '@/lib/api/http'
+import { withProductApiHandler, success } from '@/lib/api/http'
 import { parseJsonBody, parseSearchParams } from '@/lib/api/zod'
 import { createShoppingSessionSchema } from '@/lib/validations/shopping-session'
 import { shoppingSessionsQuerySchema } from '@/lib/validations/api/common'
-import { createShoppingSession, getActiveShoppingSession, getShoppingHistory } from '@/lib/server/services/shopping-sessions.service'
+import { createShoppingSession, getActiveShoppingSession, getShoppingHistory, listActiveShoppingSessionSummaries } from '@/lib/server/services/shopping-sessions.service'
+
+export const maxDuration = 30
 
 export async function GET(request: Request) {
-  return withApiHandler(async () => {
+  return withProductApiHandler(async () => {
     const query = parseSearchParams(request, shoppingSessionsQuerySchema)
 
     if (query.status === 'active') {
-      const data = await getActiveShoppingSession()
+      const data = query.view === 'summary' ? await listActiveShoppingSessionSummaries() : await getActiveShoppingSession()
       return success(data)
     }
 
@@ -24,7 +26,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  return withApiHandler(async () => {
+  return withProductApiHandler(async () => {
     const body = await parseJsonBody(request, createShoppingSessionSchema)
     const data = await createShoppingSession(body)
     return success(data, 201)

@@ -9,6 +9,7 @@ export const uploadTicketFieldsSchema = z.object({
     value => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() || undefined : value ?? undefined),
     z.string({ message: 'Store name must be text' }).max(100, 'Store name is too long').optional()
   ),
+  group_id: z.string().uuid().nullish(),
   shopping_session_id: z.preprocess(
     value => (typeof value === 'string' ? value.trim() || undefined : value ?? undefined),
     z.string({ message: 'Trip must be an id' }).uuid('Trip must be an id').optional()

@@ -106,7 +106,6 @@ pagination, OpenAPI/equivalent response schemas, idempotency keys, conditional u
 | Nested resources | `/api/v1/<resource>/{id}/<subresource>` | `base-lists/{baseListId}/items`, `shopping-sessions/{sessionId}/items` |
 | Filtered reads | Collection query parameters | `/api/v1/shopping-sessions?status=active` |
 | Domain actions | `POST /api/v1/<resource>/{id}/<action>` | `complete`, `retry-ocr`, `merge-to-base-list`, `create-base-list` |
-| Maintenance actions | `/api/v1/<resource>/maintenance/<action>` | Ticket cleanup and stuck-OCR recovery |
 
 Use resource updates for ordinary attribute changes. Use action endpoints only for domain commands with meaningful
 side effects or orchestration. Deprecated routes must advertise `Deprecation`, `Sunset`, and a `Link` successor header.
@@ -191,12 +190,11 @@ modules such as active-session, sidebar, app-card, and app-page. `src/components
 
 Server Actions in `src/actions/` support server-bound UI flows and query Supabase directly. Route Handlers call the
 parallel domain implementations in `src/lib/server/services/`. These paths share schemas and some database RPCs but
-are not one consolidated service layer. Do not assume an API fix also updates the equivalent Server Action.
+still coexist for some flows. List edit and trip detail read through the same services as their v1 handlers. The browser uses v1 for receipt upload, photo URLs, invite acceptance, navigation counts, and the active-trip selector.
 
 ### 4. Versioned API layer
 
-`src/app/api/v1/` exposes the HTTP contract for groups, base lists, shopping sessions, sharing, tickets, and maintenance
-operations. `src/lib/api/` provides request parsing, response envelopes, endpoint clients, and API authentication helpers.
+`src/app/api/v1/` exposes the HTTP contract for groups, base lists, shopping sessions, sharing, tickets, and navigation counts. `src/lib/api/` provides request parsing, response envelopes, endpoint clients, and API authentication helpers.
 Handlers parse inputs before services; several services still return database-shaped results rather than explicit DTOs.
 
 ### 5. Supabase platform layer
@@ -347,8 +345,9 @@ the [implementation reference](../reference/implementation-status.md) qualify wh
    marks items usual at or previously purchased at that store as `is_other_store = false`; the rest remain available
    with `is_other_store = true`.
 3. The UI updates item state through the service/API boundary and receives realtime updates where configured.
-4. Completion records status, optional amount and notes, and applies checked items to the base list in the same
-   transaction. When store-learning is enabled for that transaction, it increments purchase statistics and recomputes
+4. Completion requires at least one checked item, then records status, optional amount and notes, and applies checked
+   items to the base list in the same transaction. The database enforces the requirement for both direct completion
+   and receipt attachment; an empty active session can still be cancelled. When store-learning is enabled for that transaction, it increments purchase statistics and recomputes
    each affected item's automatic usual store; a manual usual-store choice is preserved.
 5. Completed sessions remain available to the user's history queries.
 

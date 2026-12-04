@@ -448,28 +448,6 @@ export async function retryTicketOCR(id: string) {
   return { success: true }
 }
 
-export async function markStuckTicketsAsFailed() {
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    return { error: 'Unauthorized' }
-  }
-
-  // Call the database function to mark stuck tickets as failed
-  const { error } = await supabase.rpc('mark_stuck_tickets_as_failed')
-
-  if (error) {
-    return { error: error.message }
-  }
-
-  revalidatePath('/tickets')
-  return { success: true }
-}
-
 export async function assignTicketToGroup(ticketId: string, groupId: string) {
   const supabase = await createClient()
 
@@ -519,44 +497,4 @@ export async function assignTicketToGroup(ticketId: string, groupId: string) {
   revalidatePath('/tickets')
   revalidatePath(`/tickets/${ticketId}`)
   return { success: true }
-}
-
-export async function getOrphanedStorageImages() {
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    return { error: 'Unauthorized' }
-  }
-
-  const { data, error } = await supabase.rpc('get_orphaned_storage_images')
-
-  if (error) {
-    return { error: error.message }
-  }
-
-  return { data }
-}
-
-export async function cleanupOrphanedStorageImages() {
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    return { error: 'Unauthorized' }
-  }
-
-  const { data, error } = await supabase.rpc('cleanup_orphaned_storage_images')
-
-  if (error) {
-    return { error: error.message }
-  }
-
-  return { data }
 }

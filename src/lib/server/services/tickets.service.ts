@@ -664,43 +664,33 @@ export async function retryTicketOCR(id: string) {
   return { success: true }
 }
 
-export async function markStuckTicketsAsFailed() {
-  const { supabase } = await createAuthenticatedClient()
-
-  const { error } = await supabase.rpc('mark_stuck_tickets_as_failed')
-
-  if (error) {
-    throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, error.message)
-  }
-
-  return { success: true }
-}
-
 export async function assignTicketToGroup(ticketId: string, groupId: string) {
   await updateTicket(ticketId, { group_id: groupId })
   return { success: true }
 }
 
-export async function getOrphanedStorageImages() {
-  const { supabase } = await createAuthenticatedClient()
-  const { data, error } = await supabase.rpc('get_orphaned_storage_images')
-  if (error) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, error.message)
-  return data
-}
+export async function getTicketImageUrls(id: string) {
+  const { supabase, user } = await createAuthenticatedClient()
+  const { data, error } = await supabase.from('tickets').select('image_path, image_paths')
+    .eq('id', id).eq('user_id', user.id).maybeSingle()
+  if (error) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to load receipt photos.')
+  if (!data) throw new ApiServiceError(404, ErrorCode.NOT_FOUND, 'Not found')
 
-export async function cleanupOrphanedStorageImages() {
-  const { supabase } = await createAuthenticatedClient()
-  const { data, error } = await supabase.rpc('cleanup_orphaned_storage_images')
-  if (error) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, error.message)
-  return data
+  const paths = data.image_paths?.length ? data.image_paths : data.image_path ? [data.image_path] : []
+  const signed = await Promise.all(paths.map(path => supabase.storage.from('tickets').createSignedUrl(path, 3600)))
+  return { urls: signed.flatMap(({ data, error }) => !error && data?.signedUrl ? [data.signedUrl] : []) }
 }
 
 export async function uploadTicket(formData: FormData) {
   const { supabase, user } = await createAuthenticatedClient()
 
-  const files = formData.getAll('files') as File[]
-  const groupId = formData.get('group_id') as string | null
+  const entries = formData.getAll('files')
+  const files = entries.filter((file): file is File => typeof file !== 'string')
+  if (files.length !== entries.length) {
+    throw new ApiServiceError(400, ErrorCode.BAD_REQUEST, 'Choose valid image files')
+  }
   const fields = parseWithSchema(uploadTicketFieldsSchema, {
+    group_id: formData.get('group_id'),
     store_name: formData.get('store_name'),
     shopping_session_id: formData.get('shopping_session_id'),
   })
@@ -738,6 +728,13 @@ export async function uploadTicket(formData: FormData) {
     if (!origin) throw new ApiServiceError(404, ErrorCode.NOT_FOUND, 'Not found')
   }
 
+  if (fields.group_id) {
+    const { data: group, error } = await supabase.from('groups').select('id')
+      .eq('id', fields.group_id).eq('user_id', user.id).maybeSingle()
+    if (error) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to check the group.')
+    if (!group) throw new ApiServiceError(404, ErrorCode.NOT_FOUND, 'Not found')
+  }
+
   const uploadedPaths: string[] = []
   const timestamp = Date.now()
 
@@ -772,7 +769,7 @@ export async function uploadTicket(formData: FormData) {
     .from('tickets')
     .insert({
       user_id: user.id,
-      group_id: groupId,
+      group_id: fields.group_id ?? null,
       image_path: uploadedPaths[0],
       image_paths: uploadedPaths,
       store_name: storeName,

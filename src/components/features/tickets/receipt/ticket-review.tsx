@@ -53,7 +53,7 @@ interface Props {
 export function TicketReview({ ticketId, title, imagePaths, items, status, ocrError, storeConfirmed, receiptDate = null, attachedSession = null, top, unreadable, before, children }: Props) {
 	const router = useRouter()
 	const selection = useTicketSelection(items)
-	const photos = useTicketImageUrls(imagePaths)
+	const photos = useTicketImageUrls(ticketId, imagePaths)
 	const view = usePhotoView(photos.urls.length)
 	const mobilePhotoTriggerRef = useRef<HTMLButtonElement>(null)
 	const desktopPhotoTriggerRef = useRef<HTMLButtonElement>(null)

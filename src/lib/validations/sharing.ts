@@ -17,10 +17,6 @@ export const createInviteLinkSchema = z.object({
     .describe('Optional: maximum number of times the link can be used'),
 })
 
-export const acceptInviteSchema = z.object({
-  token: z.string().min(1, 'Token is required'),
-})
-
 export const tokenParamsSchema = z.object({
   token: z.string().min(1),
 })
@@ -34,4 +30,3 @@ export const collaboratorUserIdParamsSchema = z.object({
 })
 
 export type CreateInviteLinkInput = z.infer<typeof createInviteLinkSchema>
-export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>

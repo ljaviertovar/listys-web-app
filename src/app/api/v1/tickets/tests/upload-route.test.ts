@@ -33,13 +33,15 @@ function signIn({ ownTrip = true }: { ownTrip?: boolean } = {}) {
   return { upload, tickets, trips }
 }
 
-function upload(fields: Record<string, string> = {}) {
+function upload(fields: Record<string, string> = {}, photoCount = 1) {
   const form = new FormData()
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
     'base64',
   )
-  form.append('files', new File([png], 'receipt.png', { type: 'image/png' }))
+  for (let index = 0; index < photoCount; index++) {
+    form.append('files', new File([png], 'receipt-' + index + '.png', { type: 'image/png' }))
+  }
   for (const [key, value] of Object.entries(fields)) form.append(key, value)
   return POST(new Request('http://localhost/api/v1/tickets', { method: 'POST', body: form }))
 }
@@ -51,12 +53,14 @@ describe('POST /api/v1/tickets (upload)', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })))
   })
 
-  it('accepts photos without a store name and leaves it for OCR to fill', async () => {
-    const { tickets } = signIn()
+  it('accepts multiple photos without a store name and leaves it for OCR to fill', async () => {
+    const { tickets, upload: storageUpload } = signIn()
 
-    const response = await upload()
+    const response = await upload({}, 2)
 
     expect(response.status).toBe(202)
+    expect(await response.json()).toEqual({ data: { ticketId: 'ticket-1' } })
+    expect(storageUpload).toHaveBeenCalledTimes(2)
     expect(tickets.insert).toHaveBeenCalledWith(expect.objectContaining({ store_name: null, ocr_status: 'pending' }))
   })
 

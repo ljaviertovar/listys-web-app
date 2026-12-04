@@ -28,6 +28,6 @@ describe('POST /api/v1/shopping-sessions/:sessionId/cancel (deprecated)', () => 
     expect(body).toEqual({ data: { success: true } })
     expect(response.headers.get('Deprecation')).toBe('true')
     expect(response.headers.get('Sunset')).toBeTruthy()
-    expect(response.headers.get('Link')).toContain('/api/v1/shopping-sessions/{sessionId}')
+    expect(response.headers.get('Link')).toContain('/api/v1/shopping-sessions/' + SESSION_ID)
   })
 })

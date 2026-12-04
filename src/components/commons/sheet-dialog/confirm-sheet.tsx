@@ -42,6 +42,7 @@ interface ConfirmSheetProps {
 	/** `danger` is the red confirm of a destructive action; `primary` the blue one of a confirmation that is not. */
 	tone?: 'danger' | 'primary'
 	loading?: boolean
+	confirmDisabled?: boolean
 	onConfirm: () => void
 	testId: string
 }
@@ -62,6 +63,7 @@ export function ConfirmSheet({
 	loadingLabel,
 	tone = 'primary',
 	loading = false,
+	confirmDisabled = false,
 	onConfirm,
 	testId,
 }: ConfirmSheetProps) {
@@ -143,7 +145,7 @@ export function ConfirmSheet({
 						type='button'
 						size='lg'
 						variant={tone === 'danger' ? 'destructive' : 'default'}
-						disabled={loading}
+						disabled={loading || confirmDisabled}
 						onClick={event => {
 							event.preventDefault()
 							if (!loading) onConfirm()

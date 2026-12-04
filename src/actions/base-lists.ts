@@ -8,7 +8,6 @@ import {
   updateBaseListItemSchema,
 } from '@/lib/validations/base-list'
 import { MAX_ITEMS_PER_BASE_LIST } from '@/lib/config/limits'
-import { buildItemStoreSummary, type ItemStoreStatsRow } from '@/components/features/base-lists/items/helpers/item-store-summary'
 import { resolveListGroupId } from '@/lib/server/services/default-group.service'
 import { DUPLICATE_LIST_NAME_MESSAGE, findListByName, isSameListName } from '@/lib/server/services/find-list-by-name'
 import { revalidatePath } from 'next/cache'
@@ -138,53 +137,6 @@ export async function deleteBaseList(id: string) {
 
   revalidatePath('/shopping-lists')
   return { success: true }
-}
-
-export async function getBaseList(id: string) {
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    return { error: 'Unauthorized' }
-  }
-
-  // RLS handles access for both owners and collaborators; no user_id filter needed
-  const { data: baseList, error } = await supabase
-    .from('base_lists')
-    .select(`
-      *,
-      items:base_list_items(
-        *,
-        usual_store:stores!base_list_items_usual_store_id_fkey(id, name),
-        store_stats:base_list_item_store_stats(
-			store_id, purchase_count, last_purchased_at, last_price, last_quantity, last_unit, last_price_at, store:stores(id, name)
-        )
-      ),
-      collaborators:list_collaborators(id, user_id, role, joined_at)
-    `)
-    .eq('id', id)
-    .single()
-
-  if (error) {
-    return { error: error.message }
-  }
-
-  const items = (baseList.items ?? []).map(item => {
-    const { usual_store, store_stats, ...itemFields } = item
-    return {
-      ...itemFields,
-      ...buildItemStoreSummary(
-        store_stats as ItemStoreStatsRow[] | null,
-        usual_store,
-        item.usual_store_source,
-      ),
-    }
-  })
-
-  return { data: { ...baseList, items, is_owner: baseList.user_id === user.id } }
 }
 
 export async function getBaseLists() {
