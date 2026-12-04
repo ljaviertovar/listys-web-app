@@ -10,6 +10,8 @@ export interface TripReceiptDetails extends TicketStoreFields {
 	purchase_date?: string | null
 	ocr_status?: string | null
 	ocr_error?: string | null
+	/** When the latest read started; a busy reading service gets a short pause after it. */
+	processed_at?: string | null
 	image_path: string | null
 	image_paths?: string[] | null
 	items: TicketItem[]

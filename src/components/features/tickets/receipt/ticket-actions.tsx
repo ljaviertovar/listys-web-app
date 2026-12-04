@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { retryTicketOCR } from '@/lib/api/endpoints'
 import type { Ticket } from '@/types'
 import { DeleteReceiptButton } from './delete-receipt-button'
+import { useRetryCooldown } from './hooks/use-retry-cooldown'
 
 interface Props {
 	ticket: Pick<Ticket, 'id' | 'ocr_status'> & { ocr_attempts?: number | null; base_list_id?: string | null }
@@ -17,8 +18,17 @@ interface Props {
 	allowRetry?: boolean
 	/** The retry button's label; "Read Receipt Again" unless the surface asks for something shorter. */
 	retryLabel?: string
-	/** The retry button's variant; a notice that already has a primary action asks for the quieter outline. */
-	retryVariant?: 'ghost' | 'outline'
+	/**
+	 * The retry button's variant: the primary action when the reading service failed, the quieter outline when a notice
+	 * already has a primary action, ghost elsewhere.
+	 */
+	retryVariant?: 'default' | 'ghost' | 'outline'
+	/** The touch height of a state screen (xl) or the compact one of a card (sm). */
+	retrySize?: 'sm' | 'xl'
+	/** When a retry may be sent again (epoch ms), for a service that asked to slow down; the button counts down until then. */
+	retryAvailableAt?: number | null
+	/** An action that goes between the retry and the delete, such as a way back out of the receipt. */
+	extra?: ReactNode
 	onRetrySuccess?: () => void
 }
 
@@ -27,19 +37,28 @@ export function TicketActions({
 	allowRetry = false,
 	retryLabel = 'Read Receipt Again',
 	retryVariant = 'ghost',
+	retrySize = 'sm',
+	retryAvailableAt = null,
+	extra,
 	onRetrySuccess,
 }: Props) {
 	const [retrying, setRetrying] = useState(false)
 	const router = useRouter()
+	const cooldown = useRetryCooldown(retryAvailableAt)
+	const coolingDown = cooldown === null || cooldown > 0
 
 	const handleRetry = async () => {
+		if (retrying || coolingDown) return
 		setRetrying(true)
 		try {
-			const { error } = await retryTicketOCR(ticket.id)
+			const { error, status } = await retryTicketOCR(ticket.id)
 			if (error) {
+				// The reading service saved why it failed on the receipt: reloading shows the screen for that failure.
+				const serviceFailed = status === 429 || status === 503
 				toast.error('Could not read receipt again', {
-					description: 'Check your connection and try again.',
+					description: serviceFailed ? error : 'Check your connection and try again.',
 				})
+				if (serviceFailed) router.refresh()
 				return
 			}
 			toast.success('Reading receipt again')
@@ -75,10 +94,11 @@ export function TicketActions({
 			{showRetryButton && (
 				<Button
 					variant={retryVariant}
-					size='sm'
+					size={retrySize}
 					onClick={handleRetry}
-					disabled={retrying}
+					disabled={retrying || coolingDown}
 					className='w-full'
+					data-testid='ticket-retry-button'
 				>
 					{retrying ? (
 						<HugeiconsIcon
@@ -93,9 +113,11 @@ export function TicketActions({
 							className='size-4.5'
 						/>
 					)}
-					{retrying ? 'Starting…' : retryButtonLabel}
+					{retrying ? 'Starting…' : cooldown ? `${retryButtonLabel} in 0:${String(cooldown).padStart(2, '0')}` : retryButtonLabel}
 				</Button>
 			)}
+
+			{extra}
 
 			{/* Allow delete for failed/completed tickets, and stuck processing tickets */}
 			{(ticket.ocr_status !== 'processing' || isStuckProcessing) && (

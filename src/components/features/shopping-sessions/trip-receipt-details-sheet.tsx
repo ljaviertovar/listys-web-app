@@ -104,6 +104,7 @@ export function TripReceiptDetailsSheet({
 								testId={`${testId}-unreadable`}
 								shoppingSessionId={shoppingSessionId}
 								storeRecognized={hasStoreDetails}
+								attemptedAt={details.processed_at ?? null}
 								onRetrySuccess={() => onOpenChange(false)}
 								/>
 							</> : <><Card

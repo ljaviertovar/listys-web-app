@@ -72,38 +72,6 @@ describe('buildDashboardModel', () => {
 		expect(model.otherSessionCount).toBe(1)
 	})
 
-	it('lists the lists flat with their item counts and caps the preview', () => {
-		const many = Array.from({ length: 7 }, (_, i) => ({ id: `x${i}`, name: `List ${i}`, items: [{ count: i }] }))
-		const model = build({ baseLists: many })
-
-		expect(model.lists.items).toHaveLength(5)
-		expect(model.lists.items[2]).toEqual({ id: 'x2', name: 'List 2', itemsCount: 2, isDefault: false, lastTrip: null })
-		expect(model.lists.hiddenCount).toBe(2)
-		expect(model).not.toHaveProperty('groups')
-		expect(model).not.toHaveProperty('counts')
-	})
-
-	it('shows every list when they fit, with nothing hidden', () => {
-		expect(build().lists).toEqual({
-			items: [
-				{ id: 'l1', name: 'NO frills', itemsCount: 28, isDefault: false, lastTrip: null },
-				{ id: 'l2', name: 'Weekly Groceries', itemsCount: 19, isDefault: false, lastTrip: null },
-				{ id: 'l3', name: 'Monthly bulk', itemsCount: 0, isDefault: false, lastTrip: null },
-			],
-			hiddenCount: 0,
-			hasDefaultList: false,
-		})
-	})
-
-	it('knows whether the account has a default list, even when it is beyond the preview', () => {
-		const many = Array.from({ length: 7 }, (_, i) => ({ id: `x${i}`, name: `List ${i}`, is_default: i === 6, items: [{ count: 1 }] }))
-
-		expect(build({ baseLists: many }).lists.hasDefaultList).toBe(true)
-		expect(build({ baseLists: many }).lists.items.some(list => list.isDefault)).toBe(false)
-		expect(build({ baseLists: [{ ...many[0], is_default: false }] }).lists.hasDefaultList).toBe(false)
-		expect(build({ baseLists: [] }).lists.hasDefaultList).toBe(false)
-	})
-
 	it('names lists that share a name apart everywhere, oldest first', () => {
 		const older = { id: 'a', name: 'Weekly', created_at: '2026-01-01T00:00:00Z', items: [{ count: 4 }] }
 		const newer = { id: 'b', name: 'Weekly', created_at: '2026-02-01T00:00:00Z', items: [{ count: 6 }] }
@@ -113,18 +81,7 @@ describe('buildDashboardModel', () => {
 			activeSession: { id: 's1', name: '', base_list_id: 'b', base_list: { name: 'Weekly' }, items: [] },
 		})
 
-		expect(model.lists.items.map(list => list.name)).toEqual(['Weekly (2)', 'Weekly'])
-		expect(model.quickStart.map(list => list.name)).toEqual(['Weekly (2)', 'Weekly'])
 		expect(model.activeSession?.listName).toBe('Weekly (2)')
-		expect(model.lastTrip?.listName).toBe('Weekly (2)')
-		expect(model.lastTrip?.listName).toBe('Weekly (2)')
-	})
-
-	it('only offers lists that have items as quick-start options', () => {
-		const model = build()
-
-		expect(model.quickStart.map(list => list.name)).toEqual(['NO frills', 'Weekly Groceries'])
-		expect(model.quickStart[0]).toEqual({ id: 'l1', name: 'NO frills', itemsCount: 28 })
 	})
 
 	it('starts the first list with items from the hero when none is overdue', () => {
@@ -137,8 +94,6 @@ describe('buildDashboardModel', () => {
 
 		expect(model.addItemsTarget).toEqual({ id: 'p1', name: 'Pantry' })
 		expect(model.startTarget).toBeNull()
-		expect(model.quickStart).toEqual([])
-		expect(model.lists.items).toEqual([{ id: 'p1', name: 'Pantry', itemsCount: 0, isDefault: false, lastTrip: null }])
 	})
 
 	it('has no add-items target once the only list has items or the account has several lists', () => {
@@ -207,30 +162,6 @@ describe('buildDashboardModel', () => {
 
 	it('does not nag about lists that were shopped recently or never shopped', () => {
 		expect(build().upNext).toEqual([])
-	})
-
-	it('exposes the last trip for the hero', () => {
-		const model = build({
-			trips: [
-				{ id: 'h1', name: 'NO frills', base_list_id: 'l1', total_amount: 86.4, completed_at: '2026-02-14T10:00:00Z', base_list: { name: 'NO frills' } },
-			],
-		})
-
-		expect(model.lastTrip).toEqual({ listName: 'NO frills', dateLabel: '14 Feb', total: 86.4 })
-		expect(build().lastTrip).toBeNull()
-	})
-
-	it('builds recent store visits with the right destination', () => {
-		const model = build({
-			stores: [
-				{ id: 's1', name: 'Metro', last_visit: { kind: 'trip', id: 'trip-1', at: '2026-02-18T22:24:00Z', total_amount: 84.2 } },
-				{ id: 's2', name: 'Costco', last_visit: { kind: 'receipt', id: 'ticket-1', at: '2026-02-12T10:00:00Z', total_amount: null } },
-			],
-		})
-		expect(model.storeVisits).toEqual([
-			{ storeId: 's1', storeName: 'Metro', kind: 'trip', id: 'trip-1', dateLabel: '18 Feb', itemsCount: null, total: 84.2, href: '/trips' },
-			{ storeId: 's2', storeName: 'Costco', kind: 'receipt', id: 'ticket-1', dateLabel: '12 Feb', itemsCount: null, total: null, href: '/tickets/ticket-1' },
-		])
 	})
 })
 

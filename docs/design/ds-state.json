@@ -12,5 +12,106 @@
     "auditStatus": "never audited",
     "resolved": []
   },
-  "pending": []
+  "pending": [
+    {
+      "kind": "proposal",
+      "target": "ReceiptPaper",
+      "change": "Add the receipt-reading failure variants blurred, offline, queue and stalled, and tone (error | warning) for blurred; PaperBadge gains a warning tone.",
+      "spec": {
+        "variants": {
+          "blurred": "Out-of-focus paper (blur-xs, -rotate-2) inside a viewfinder of four 2px corners in feedback-error (tone error) or feedback-warning (tone warning); CameraOff02 badge in the same tone. Photo could not be read / read without lines.",
+          "offline": "Reader head with its light off (feedback-error dot, READER OFF stub label), a cut dashed beam and an intact checked paper; Unlink04 badge in error. Reading service unavailable (503).",
+          "queue": "Stacked slips behind a paper being read by the scan-sweep beam (stops with reduced motion); Hourglass badge in warning. High demand (429).",
+          "stalled": "Reader head with a paper half fed and faded out (mask-b-from-60%); Clock01 badge in info. Read timed out."
+        },
+        "values": {
+          "paper": "bg-card ring-1 ring-paper-ink/13; dark bg-muted ring-border",
+          "badge": "error bg-feedback-error-tint text-feedback-error; warning bg-feedback-warning-tint text-feedback-warning; info bg-entity-list text-entity-list-on",
+          "readerHead": "h-5.5 rounded-full bg-paper-sunken ring-paper-ink/13; dark bg-card; label stub-label in paper-muted"
+        },
+        "a11y": "aria-hidden; decorative",
+        "codeMapping": "src/components/app/system-page/receipt-paper.tsx",
+        "resolution": "pre-existing custom pattern, extended (no new tokens)",
+        "source": "Design canvas Listys - Errores de lectura de recibo (2026-12-04)"
+      },
+      "at": "2026-12-04"
+    },
+    {
+      "kind": "proposal",
+      "target": "SystemPage",
+      "change": "Optional eyebrow above the title (stub-label style in feedback-error, feedback-warning or feedback-info) and headingLevel 1 | 2 with titleId, for a state screen shown inside a page that already has its h1.",
+      "spec": {
+        "eyebrow": "font-mono 11px/16 medium uppercase tracking 0.1em; tone error | warning | info maps to text-feedback-*; title margin mt-1.5 after it, mt-8 without",
+        "headingLevel": "h1 default; h2 inside a page",
+        "contrast": "warning 4.51:1 on background, 4.97:1 on card; error 5.81:1; info 6.02:1 (light); dark >= 9.45:1",
+        "codeMapping": "src/components/app/system-page/system-page.tsx",
+        "usedBy": "src/components/features/tickets/receipt/ticket-unreadable-state.tsx",
+        "resolution": "pre-existing custom pattern, extended"
+      },
+      "at": "2026-12-04"
+    },
+    {
+      "kind": "proposal",
+      "target": "Feedback - Receipt reading failures (pattern)",
+      "change": "Pattern TicketUnreadableState: four screens chosen from the approved OCR message. Photo (tips card, Upload a Clearer Photo primary, Try Again outline, Delete Receipt); Service unavailable, High demand, Timed out (no tips, Try Again primary xl, Back to Receipts outline xl, Delete Receipt; high demand counts down 20 s). Composes SystemPage, ReceiptPaper, Card size tight, Badge completed lg, Button, TicketActions.",
+      "spec": {
+        "codeMapping": "src/components/features/tickets/receipt/ticket-unreadable-state.tsx",
+        "resolution": "composition (level 3)"
+      },
+      "at": "2026-12-04"
+    },
+    {
+      "kind": "proposal",
+      "target": "Dashboard - Month pace (pattern)",
+      "change": "Pattern MonthPaceCard: this month's receipt spend against last month's by the same day. Title, Above/Below badge, delta figure, '{prev} by day N' line with days left, StatTiles (projected month from day 7, previous month total), cumulative line chart (this month area, last month dashed, projection dotted) and the fixed receipts note.",
+      "spec": {
+        "surface": "Card size spending",
+        "title": "card section title 16/24 600 font-display (DS-085: no breakpoint scaling)",
+        "badge": "Badge warning (above) / outline (below) with TradeUp/TradeDown icon",
+        "delta": "figure in font-mono tabular-nums at the StatTile white size (text-2xl)",
+        "tiles": "StatTile muted",
+        "chart": "ChartContainer (Recharts) ComposedChart; current chart-4 light / chart-2 dark; previous muted-foreground dashed; projection same series color, full opacity, dotted (>= 3:1 on card)",
+        "states": "loading Skeleton with the final shape; hidden on error (the spending card reports it) or with no previous month data",
+        "codeMapping": "src/components/features/dashboard/month-pace-card.tsx",
+        "resolution": "composition (level 3)"
+      },
+      "at": "2026-12-04"
+    },
+    {
+      "kind": "proposal",
+      "target": "Dashboard - Price watch (pattern)",
+      "change": "Pattern PriceWatchCard: up to 3 items whose unit price moved between the last two receipts from the same store. Rows: RowIcon store tone, name, '{store} - was $X', new price in figure style and a percentage Badge (warning up, outline down) with direction icon and sr-only Up/Down. Empty and error states via DashboardEmptyState.",
+      "spec": {
+        "surface": "DashboardSectionCard cardSize dashboard-compact",
+        "row": "Item size xs variant muted",
+        "codeMapping": "src/components/features/dashboard/price-watch-card.tsx",
+        "resolution": "composition (level 3)"
+      },
+      "at": "2026-12-04"
+    },
+    {
+      "kind": "proposal",
+      "target": "Dashboard - Default list by store (pattern)",
+      "change": "Pattern ListByStoreCard: what the default list costs at up to 3 stores on the same items. 'N items compared' badge, store rows with total and Progress md, 'Cheapest' badge only when savings > 0, savings in Alert success, Start Shopping and Compare Items actions. Empty and error states keep the Start action.",
+      "spec": {
+        "surface": "DashboardSectionCard",
+        "actions": "supporting actions: Button secondary with a 44px target on phones (size default)",
+        "codeMapping": "src/components/features/dashboard/list-by-store-card.tsx",
+        "resolution": "composition (level 3)"
+      },
+      "at": "2026-12-04"
+    },
+    {
+      "kind": "mapping",
+      "target": "Dashboard - Tarjeta principal (DashboardHero)",
+      "change": "src/components/features/dashboard/no-session-banner.tsx was deleted: the no-session state (quick lists and last trip) is not implemented yet. The active-trip state stays mapped to active-session-banner.tsx. The DS still defines the no-session state; retiring it is the user's call.",
+      "at": "2026-12-04"
+    },
+    {
+      "kind": "mapping",
+      "target": "Dashboard section rows",
+      "change": "src/components/features/dashboard/dashboard-row.tsx, lists-section-card.tsx and store-visits-card.tsx were deleted (Lists and Last Trip by Store cards removed). DS-085 in audit-findings now applies only to dashboard-section-card.tsx and up-next-list.tsx.",
+      "at": "2026-12-04"
+    }
+  ]
 }
