@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DashboardEmptyState } from './dashboard-empty-state'
+import { useMonthSpending } from './month-spending-provider'
 import { formatFirstReceipt, formatLastReceipt } from './helpers/format-first-receipt'
 import { MonthSpendingSummary } from './month-spending-summary'
 import { SpendingScopeSelect } from './spending-scope-select'
@@ -68,12 +69,12 @@ export function MonthSpendingSkeleton({ testId, header = true }: { testId: strin
 				{[0, 1].map(row => (
 					<div
 						key={row}
-						className='grid grid-cols-[6.25rem_minmax(0,1fr)_2rem_5.25rem] items-center gap-2'
+						className='flex items-center gap-2'
 					>
-						<Skeleton className='h-3.5 w-full' />
-						<Skeleton className='h-2 w-full rounded-full' />
-						<Skeleton className='h-3.5 w-full' />
-						<Skeleton className='h-3.5 w-full' />
+						<Skeleton className='h-3.5 w-25 shrink-0' />
+						<Skeleton className='h-2 min-w-0 flex-1 rounded-full' />
+						<Skeleton className='h-3.5 w-8 shrink-0' />
+						<Skeleton className='h-3.5 w-21 shrink-0' />
 					</div>
 				))}
 			</div>
@@ -84,7 +85,9 @@ export function MonthSpendingSkeleton({ testId, header = true }: { testId: strin
 
 export function MonthSpendingCard() {
 	const [scope, setScope] = useState<SpendingScope>('month')
-	const spending = useSpendingSummary(scope)
+	const month = useMonthSpending()
+	const allTime = useSpendingSummary('all', scope === 'all')
+	const spending = scope === 'month' ? month : allTime
 	const firstPurchase = spending.status === 'ready'
 		? formatFirstReceipt(spending.summary.first_purchase_date ?? spending.summary.first_receipt_at)
 		: null

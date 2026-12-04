@@ -112,11 +112,31 @@ checked items, `POST /shopping-sessions` accepts `only_needed` (see [request bou
 `GET /api/v1/base-list-items?filter=likely_needed` was removed on 2026-11-28 (`06a64a0`) together with the dashboard
 card that used it. `/base-list-items/{itemId}` is unaffected.
 
-### Spending and store visits
+### Spending
 
 `GET /api/v1/spending?from=2026-10-01T00:00:00Z&to=2026-11-01T00:00:00Z` returns `{ "data": { "from", "to", "total", "trips_count", "receipts_count", "trips_without_total" } }`. For a bounded query, both endpoints are ISO datetimes with a timezone offset. The end must follow the start and the half-open range cannot exceed 92 days. Invalid queries return `422` and unauthenticated requests return `401`.
 
-The legacy `total`, `trips_count`, `receipts_count` and `trips_without_total` fields summarize completed trips by completion timestamp and unattached receipts by purchase date or upload timestamp. The dashboard uses `receipt_total` and `receipt_count`. These count each eligible receipt once: attached receipts, receipts pending review from an owned active or completed trip, and standalone receipts with `include_in_spending = true`. A receipt needs a known nonnegative total. A confirmed attachment amount takes precedence over the printed total. The response also includes `average_receipt`, `receipt_stores`, `receipt_unknown_store_total`, `categories`, `previous_receipt_total` and `change_percent`. Category totals use extracted prices and quantities. The oldest and newest upload timestamps (`first_receipt_at` and `last_receipt_at`) are independent of the range. See the [spending service](../../src/lib/server/services/spending.service.ts).
+The legacy `total`, `trips_count`, `receipts_count` and `trips_without_total` fields summarize completed trips by completion timestamp and unattached receipts by purchase date or upload timestamp. The dashboard uses `receipt_total` and `receipt_count`. These count each eligible receipt once: attached receipts, receipts pending review from an owned active or completed trip, and standalone receipts with `include_in_spending = true`. A receipt needs a known nonnegative total. A confirmed attachment amount takes precedence over the printed total. The response also includes `average_receipt`, `receipt_stores`, `receipt_unknown_store_total`, `categories`, `previous_receipt_total` and `change_percent`. Category totals use extracted prices and quantities. The oldest and newest upload timestamps (`first_receipt_at` and `last_receipt_at`) are independent of the range.
+For a bounded range, `daily_totals` lists the same eligible receipts per calendar day (`{ date: "YYYY-MM-DD", total }`,
+oldest first, days without receipts left out; empty for `scope=all`), and `previous_daily_totals` does the same for the
+comparison range or is null without one. The dashboard's Month Pace card reads them. See the [spending service](../../src/lib/server/services/spending.service.ts).
+
+### Price insights
+
+`GET /api/v1/price-insights` returns `{ "data": { "price_changes", "list_comparison" } }` for the signed-in user, from the
+lines of their receipts with a confirmed store in the last 365 days (`ticket_items.price` is a unit price).
+
+- `price_changes`: up to 5 items whose unit price moved between the last two receipts from the same store, same item and
+  unit: `{ name, store: { id, name }, price, previous_price, change_percent, seen_on, times_seen }`. Items on the default
+  list come first, then the largest moves. Unchanged prices are left out.
+- `list_comparison`: what the default list costs at up to 3 stores, counting only the items priced at every compared store
+  (latest unit price × list quantity, prices in a different unit left out): `{ list, items_count, compared_items_count,
+  stores: [{ id, name, total }] (cheapest first), savings, missing_at_cheapest }`. Null without a default list or when fewer
+  than 3 items are priced at two or more stores.
+
+Unauthenticated requests return `401`. See the [price insights service](../../src/lib/server/services/price-insights.service.ts).
+
+### Store visits
 
 Each store from `GET /api/v1/stores` adds `last_visit: { kind: "trip" | "receipt", id, at, total_amount } | null`. Attached receipts are represented by their trip. A trip visit links to the trips screen (`/trips`); a receipt visit links to its receipt. The value is null when the caller has no visits to that store.
 

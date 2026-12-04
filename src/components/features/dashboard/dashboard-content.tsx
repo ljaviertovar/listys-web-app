@@ -1,5 +1,5 @@
 import { ensureDefaultPantry } from '@/lib/server/services/default-pantry.service'
-import { getBaseLists, getShoppingHistory, getStores, getTickets } from '@/lib/api/endpoints'
+import { getBaseLists, getPriceInsights, getShoppingHistory, getTickets } from '@/lib/api/endpoints'
 import { createClient } from '@/lib/supabase/server'
 
 import { DashboardLoadError } from './dashboard-load-error'
@@ -17,13 +17,13 @@ export async function DashboardContent() {
 	await ensureDefaultPantry()
 
 	const supabase = await createClient()
-	const [userResult, baseListsResult, ticketsResult, historyResult, storesResult, activeSessionsResult] =
+	const [userResult, baseListsResult, ticketsResult, historyResult, priceInsightsResult, activeSessionsResult] =
 		await Promise.all([
 			supabase.auth.getUser(),
 			getBaseLists(),
 			getTickets(),
 			getShoppingHistory(),
-			getStores(),
+			getPriceInsights(),
 			supabase
 				.from('shopping_sessions')
 				.select(`
@@ -41,7 +41,7 @@ export async function DashboardContent() {
 		])
 
 	// A failed request must not be shown as an empty account: with no data the page would invite the user to start from scratch.
-	if ([baseListsResult, ticketsResult, historyResult, storesResult, activeSessionsResult].some(result => result.error)) {
+	if ([baseListsResult, ticketsResult, historyResult, activeSessionsResult].some(result => result.error)) {
 		return <DashboardLoadError />
 	}
 
@@ -62,8 +62,7 @@ export async function DashboardContent() {
 		baseLists,
 		tickets: ticketsResult.data ?? [],
 		trips: historyResult.data ?? [],
-		stores: storesResult.data ?? [],
-			currentUserId: user?.id ?? null,
+		currentUserId: user?.id ?? null,
 		activeSession: activeSessions?.[0] ?? null,
 		activeSessions,
 	})
@@ -71,6 +70,8 @@ export async function DashboardContent() {
 	return (
 		<DashboardView
 			model={model}
+			// Price insights are extras: when they fail only their cards say so, the rest of the dashboard still works.
+			priceInsights={priceInsightsResult.error ? null : (priceInsightsResult.data ?? null)}
 			hasLists={baseLists.length > 0}
 			isGuest={!!user && !!activeSessionsResult.data?.[0] && activeSessionsResult.data[0].user_id !== user.id}
 		/>

@@ -25,6 +25,9 @@ export type SpendingSummary = {
 	last_receipt_at?: string | null
 	first_purchase_date?: string | null
 	last_purchase_date?: string | null
+	/** Receipt spend per day of the range (YYYY-MM-DD), oldest first; empty for all time. */
+	daily_totals?: Array<{ date: string; total: number }>
+	previous_daily_totals?: Array<{ date: string; total: number }> | null
 }
 
 export async function getSpending(from: string, to: string, compareFrom?: string, compareTo?: string, timeZone?: string) {

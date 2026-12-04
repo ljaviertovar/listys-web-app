@@ -37,12 +37,6 @@ export interface DashboardTripInput {
 	receipts?: Array<{ id: string; total_amount: number | null }>
 }
 
-export interface DashboardStoreInput {
-	id: string
-	name: string
-	last_visit: { kind: 'trip' | 'receipt'; id: string; at: string; total_amount: number | null; items_count?: number | null } | null
-}
-
 export interface DashboardActiveSessionInput {
 	id: string
 	name: string
@@ -61,7 +55,6 @@ export interface DashboardModelInput {
 	activeSession: DashboardActiveSessionInput | null
 	/** Active sessions ordered newest first. The singular field remains for existing model callers. */
 	activeSessions?: DashboardActiveSessionInput[]
-	stores?: DashboardStoreInput[]
 	/** The signed-in user, to tell their own trips from a collaborator's. */
 	currentUserId?: string | null
 	now?: Date
@@ -76,26 +69,6 @@ export interface ActiveSessionSummary {
 	remaining: number
 	progress: number
 	collaborators: { initials: string; display_name?: string | null }[]
-}
-
-export interface ListPreview {
-	id: string
-	/** The name the screen uses: lists that share a name read "Weekly" and "Weekly (2)". */
-	name: string
-	itemsCount: number
-	isDefault?: boolean
-	lastTrip?: string | null
-}
-
-export interface StoreVisitPreview {
-	storeId: string
-	storeName: string
-	kind: 'trip' | 'receipt'
-	id: string
-	dateLabel: string
-	itemsCount?: number | null
-	total: number | null
-	href: string
 }
 
 export type UpNextKind = 'receipt-waiting' | 'receipt-failed' | 'trip-no-receipt' | 'partner-shopping' | 'list-stale'
@@ -140,23 +113,16 @@ export interface DashboardModel {
 	activeSession: ActiveSessionSummary | null
 	activeSessionIds: Record<string, string>
 	otherSessionCount: number
-	/** A few of the user's lists, flat: there is no group level any more. */
-	lists: { items: ListPreview[]; hiddenCount: number; hasDefaultList: boolean }
-	storeVisits: StoreVisitPreview[]
+	/** The list marked as default (the Pantry): the one the store comparison prices. */
+	defaultList: QuickStartList | null
 	upNext: UpNextItem[]
-	/** Lists with items, up to a few; they are the shortcuts under the hero. */
-	quickStart: QuickStartList[]
 	/** The list the hero starts: the most overdue one, else the first with items. Null when no list has items. */
 	startTarget: QuickStartList | null
 	/** The only list of the account when it has no items yet (a new user's Pantry): the hero sends them to fill it. */
 	addItemsTarget: { id: string; name: string } | null
-	lastTrip: { listName: string; dateLabel: string; total: number | null } | null
 }
 
-const MAX_LISTS_PREVIEW = 5
-const MAX_STORE_VISITS = 4
 const MAX_UP_NEXT = 4
-const MAX_QUICK_START = 3
 const STALE_LIST_DAYS = 7
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -243,47 +209,8 @@ function buildActiveSession(
 	}
 }
 
-function buildLists(baseLists: DashboardBaseListInput[], trips: DashboardTripInput[], listNames: Map<string, string>) {
-	const lastTripByList = new Map<string, string>()
-	for (const trip of trips) {
-		if (!trip.completed_at || lastTripByList.has(trip.base_list_id)) continue
-		lastTripByList.set(trip.base_list_id, formatShortDate(trip.completed_at))
-	}
-	return {
-		items: baseLists.slice(0, MAX_LISTS_PREVIEW).map(list => ({
-			id: list.id,
-			name: listNames.get(list.id) ?? list.name,
-			itemsCount: itemsCountOf(list),
-			isDefault: Boolean(list.is_default),
-			lastTrip: lastTripByList.get(list.id) ?? null,
-		})),
-		hiddenCount: Math.max(baseLists.length - MAX_LISTS_PREVIEW, 0),
-		// Over every list, not just the preview: the default list may be beyond the first few.
-		hasDefaultList: baseLists.some(list => Boolean(list.is_default)),
-	}
-}
-
 function ticketTitle(ticket: DashboardTicketInput) {
 	return getReceiptName(ticket)
-}
-
-function buildStoreVisits(stores: DashboardStoreInput[]): StoreVisitPreview[] {
-	return [...stores].filter(store => store.last_visit).sort((a, b) =>
-		Date.parse(b.last_visit?.at ?? '') - Date.parse(a.last_visit?.at ?? '')
-	).flatMap(store => {
-		if (!store.last_visit) return []
-		const visit = store.last_visit
-		return [{
-			storeId: store.id,
-			storeName: store.name,
-			kind: visit.kind,
-			id: visit.id,
-			dateLabel: formatShortDate(visit.at),
-			itemsCount: visit.items_count ?? null,
-			total: visit.total_amount,
-			href: visit.kind === 'trip' ? '/trips' : `/tickets/${visit.id}`,
-		}]
-	}).slice(0, MAX_STORE_VISITS)
 }
 
 /** The list that has been shopped before, not within the last STALE_LIST_DAYS, and has items to buy; the longest wait first. */
@@ -396,7 +323,6 @@ export function buildDashboardModel({
 	trips,
 	activeSession,
 	activeSessions,
-	stores = [],
 	currentUserId = null,
 	now = new Date(),
 }: DashboardModelInput): DashboardModel {
@@ -407,14 +333,14 @@ export function buildDashboardModel({
 		name: nameOf(list),
 		itemsCount: itemsCountOf(list),
 	})
-	const quickStart = baseLists.filter(list => itemsCountOf(list) > 0).slice(0, MAX_QUICK_START).map(toQuickStart)
+	const firstWithItems = baseLists.find(list => itemsCountOf(list) > 0)
 	const overdue = findMostOverdueList(trips, baseLists, now)
-	const startTarget = overdue ? toQuickStart(overdue.list) : (quickStart[0] ?? null)
+	const startTarget = overdue ? toQuickStart(overdue.list) : firstWithItems ? toQuickStart(firstWithItems) : null
+	const defaultList = baseLists.find(list => Boolean(list.is_default))
 
 	const onlyList = baseLists.length === 1 ? baseLists[0] : null
 	const addItemsTarget = onlyList && itemsCountOf(onlyList) === 0 ? { id: onlyList.id, name: nameOf(onlyList) } : null
 
-	const latest = trips[0]
 	const sessions = activeSessions ?? (activeSession ? [activeSession] : [])
 	const latestSession = sessions[0] ?? null
 	const activeSessionIds = Object.fromEntries(sessions.map(session => [session.base_list_id, session.id]))
@@ -425,18 +351,9 @@ export function buildDashboardModel({
 		activeSession: buildActiveSession(latestSession, listNames),
 		activeSessionIds,
 		otherSessionCount: Math.max(sessions.length - 1, 0),
-		lists: buildLists(baseLists, trips, listNames),
-		storeVisits: buildStoreVisits(stores),
+		defaultList: defaultList ? toQuickStart(defaultList) : null,
 		upNext: buildUpNext(tickets, trips, baseLists, listNames, now, sessions, currentUserId),
-		quickStart,
 		startTarget,
 		addItemsTarget,
-		lastTrip: latest
-			? {
-					listName: listNames.get(latest.base_list_id) ?? latest.base_list?.name ?? latest.name,
-					dateLabel: formatShortDate(latest.completed_at),
-					total: latest.total_amount,
-				}
-			: null,
 	}
 }
