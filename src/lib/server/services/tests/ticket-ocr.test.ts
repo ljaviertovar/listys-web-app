@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSupabaseMock } from '@/test/helpers'
-import { OCR_REQUEST_TIMEOUT_MS, OCR_STALE_AFTER_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '@/lib/config/ocr-policy'
+import { OCR_BUSY_MESSAGE, OCR_REQUEST_TIMEOUT_MS, OCR_STALE_AFTER_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '@/lib/config/ocr-policy'
 import { expireTicketReads, requestTicketOcr } from '../ticket-ocr'
 
 vi.mock('@/lib/config/ocr', () => ({ getOCRFunctionURL: () => 'https://functions.test/ocr' }))
@@ -50,6 +50,24 @@ describe('bounded receipt reading', () => {
     await expect(requestTicketOcr(supabase, 'user-1', 'ticket-1', ['https://signed.test'], START))
       .rejects.toMatchObject({ status: 503, message: OCR_UNAVAILABLE_MESSAGE })
     expect(tickets.update).toHaveBeenCalledWith({ ocr_status: 'failed', ocr_error: OCR_UNAVAILABLE_MESSAGE })
+  })
+
+  it('returns a safe rate limit message when the provider remains busy', async () => {
+    vi.useFakeTimers()
+    vi.stubEnv('GEMINI_API_KEY', 'test-key')
+    const { supabase, tickets } = setup()
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('image', { headers: { 'content-type': 'image/jpeg' } }))
+      .mockResolvedValue(new Response('private upstream error', { status: 429 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const request = requestTicketOcr(supabase, 'user-1', 'ticket-1', ['https://signed.test'], START)
+    const failure = expect(request).rejects.toMatchObject({ status: 429, message: OCR_BUSY_MESSAGE })
+    await vi.advanceTimersByTimeAsync(1500)
+    await failure
+
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(tickets.update).toHaveBeenCalledWith({ ocr_status: 'failed', ocr_error: OCR_BUSY_MESSAGE })
   })
 
   it('leaves a successful read untouched and releases its deadline', async () => {

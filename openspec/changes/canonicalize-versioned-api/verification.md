@@ -106,3 +106,9 @@ Con Gemini 3.8 Flash, el botón Try Again del recibo del viaje devolvió 200. El
 - El GET v1 del recibo y del viaje devolvió 200. El recibo quedó asociado al viaje y conserva el total adjunto de $88.93; el viaje quedó `completed` con exactamente 1 artículo comprado (`TAKIS FUEGO`, $1.68) y 1 recibo. Trips mostró Walmart, el total de $88.93 y el artículo comprado. No quedó viaje activo.
 - Se abrió el visor de fotos desde el detalle del viaje y desde el detalle normal del recibo. Ambos mostraron la foto; el recibo indicó Walmart confirmado. No se registraron cookies ni URLs firmadas.
 - Con esta comprobación quedan cubiertos el adjunto con selección y el recorrido visible. La evidencia anterior registra la carga independiente y desde un viaje, estado, detalle, relectura, listas, viajes, invitaciones, permisos, contadores, rechazo de archivo y aislamiento entre usuarios. Los retries fallidos recientes también quedaron registrados como respuesta 503 del servicio OCR.
+
+## Aplicación de migración remota (2026-12-03)
+
+- El proyecto remoto activo `listys` tenía una única migración pendiente: `20261203192224_prevent_empty_trip_completion.sql`. El `--dry-run` confirmó que no se aplicarían otras migraciones, seeds ni roles.
+- Se aplicó con `supabase db push --linked --skip-vault`. El listado local/remoto quedó alineado en `20261203192224`.
+- Una consulta de solo lectura confirmó que `private.reject_empty_trip_completion()` existe y que el trigger `reject_empty_trip_completion` está habilitado sobre `public.shopping_sessions`. La migración crea la función y el trigger y no borra ni modifica filas existentes.

@@ -1,11 +1,17 @@
 import { ApiServiceError, ErrorCode } from '@/lib/api/http'
-import { OCR_REQUEST_TIMEOUT_MS, OCR_STALE_AFTER_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '@/lib/config/ocr-policy'
+import { OCR_BUSY_MESSAGE, OCR_REQUEST_TIMEOUT_MS, OCR_STALE_AFTER_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '@/lib/config/ocr-policy'
 import type { createAuthenticatedClient } from '@/lib/api/auth'
 import { extractGeminiText, fetchWithRetry } from '../../../../supabase/functions/_shared/ocr-outcome'
 import { RECEIPT_LINE_ITEM_INSTRUCTIONS } from '../../../../supabase/functions/_shared/receipt-items'
 import { agreeOnPurchaseDate, parseOcrPayload, purchaseDateToStore, receiptMetadataInstructions } from '../../../../supabase/functions/_shared/receipt-store'
 
 type Supabase = Awaited<ReturnType<typeof createAuthenticatedClient>>['supabase']
+
+class OcrProviderError extends Error {
+	constructor(readonly status: number) {
+		super('Receipt reading provider request failed')
+	}
+}
 
 /** During an active read, processed_at records the attempt start; terminal writes replace it with the finish time. */
 export async function expireTicketReads(supabase: Supabase, userId: string, ticketId?: string) {
@@ -25,11 +31,16 @@ export async function requestTicketOcr(supabase: Supabase, userId: string, ticke
   // Explicit cancellation also releases the response body if a dependency stalls after sending headers.
   const timer = setTimeout(() => controller.abort(), OCR_REQUEST_TIMEOUT_MS)
   let message = OCR_UNAVAILABLE_MESSAGE
+  let status = 503
   try {
     await runGeminiTicketOcr(supabase, userId, ticketId, imageUrls, attemptStartedAt, controller.signal)
     return
-  } catch {
+  } catch (error) {
     if (controller.signal.aborted) message = OCR_TIMEOUT_MESSAGE
+    else if (error instanceof OcrProviderError && error.status === 429) {
+			message = OCR_BUSY_MESSAGE
+			status = 429
+		}
   } finally {
     clearTimeout(timer)
   }
@@ -41,7 +52,7 @@ export async function requestTicketOcr(supabase: Supabase, userId: string, ticke
     .eq('processed_at', attemptStartedAt)
     .in('ocr_status', ['pending', 'processing'])
   if (error) throw new ApiServiceError(503, ErrorCode.INTERNAL_ERROR, 'Unable to save receipt progress. Please refresh and try again.')
-  throw new ApiServiceError(503, ErrorCode.INTERNAL_ERROR, message)
+  throw new ApiServiceError(status, ErrorCode.INTERNAL_ERROR, message)
 }
 
 type ReceiptItem = { name: string; quantity: number; unit: string; price: number | null; category: string | null }
@@ -64,7 +75,7 @@ async function runGeminiTicketOcr(supabase: Supabase, userId: string, ticketId: 
       method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: imageResponse.headers.get('content-type') ?? 'image/jpeg', data: btoa(binary) } }] }], generationConfig: { temperature: 0, response_mime_type: 'application/json', media_resolution: 'MEDIA_RESOLUTION_HIGH' } }),
     }), { signal })
-    if (!response.ok) throw new Error(`Gemini returned HTTP ${response.status}`)
+    if (!response.ok) throw new OcrProviderError(response.status)
     const answer = extractGeminiText(await response.json())
     if ('reason' in answer) throw new Error(answer.reason)
     return parseOcrPayload(answer.text)

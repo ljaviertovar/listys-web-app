@@ -1,6 +1,6 @@
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Alert02Icon, Tick02Icon } from '@hugeicons/core-free-icons'
-import { safeOcrError } from '@/lib/config/ocr-policy'
+import { OCR_BUSY_MESSAGE, OCR_UNAVAILABLE_MESSAGE, safeOcrError } from '@/lib/config/ocr-policy'
 
 import { RowIcon } from '@/components/commons'
 import { Card } from '@/components/ui/card'
@@ -37,7 +37,15 @@ const COPY = {
  * actions) and differ in tone: red for a read that failed, amber for a read that found no lines.
  */
 export function TicketUnreadableState({ ticketId, ocrError, kind, testId = 'ticket-unreadable-state', shoppingSessionId, onRetrySuccess, storeRecognized = true }: TicketUnreadableStateProps) {
-	const copy = kind === 'no-items' && !storeRecognized
+	const safeError = kind === 'failed' && ocrError ? safeOcrError(ocrError) : null
+	const serviceUnavailable = safeError === OCR_UNAVAILABLE_MESSAGE
+	const serviceBusy = safeError === OCR_BUSY_MESSAGE
+	const serviceFailure = serviceUnavailable || serviceBusy
+	const copy = serviceUnavailable
+		? { title: 'Receipt reading is temporarily unavailable', help: 'Please try again in a few minutes.', tips: [] as string[] }
+		: serviceBusy
+			? { title: 'Receipt reading is in high demand', help: 'We’re processing more receipts than usual. Please try again shortly.', tips: [] as string[] }
+			: kind === 'no-items' && !storeRecognized
 		? { ...COPY[kind], help: 'We couldn’t identify a store or find item lines. A clearer photo may help.' }
 		: COPY[kind]
 	const failed = kind === 'failed'
@@ -68,10 +76,10 @@ export function TicketUnreadableState({ ticketId, ocrError, kind, testId = 'tick
 						>
 							{copy.title}
 						</h2>
-						<p className='text-xs leading-4 text-muted-foreground dark:text-muted-foreground'>{failed && ocrError ? safeOcrError(ocrError) : copy.help}</p>
+						<p className='text-xs leading-4 text-muted-foreground dark:text-muted-foreground'>{failed && safeError && !serviceFailure ? safeError : copy.help}</p>
 					</div>
 				</div>
-				<ul
+				{copy.tips.length > 0 && <ul
 					aria-label='Tips for a clearer photo'
 					className='flex flex-col'
 				>
@@ -88,17 +96,17 @@ export function TicketUnreadableState({ ticketId, ocrError, kind, testId = 'tick
 							{tip}
 						</li>
 					))}
-				</ul>
+				</ul>}
 			</Card>
 			<div
 				data-testid='ticket-unreadable-actions'
 				className='flex flex-col gap-2'
 			>
-				<UploadTicketDialog
+				{!serviceFailure && <UploadTicketDialog
 					label='Upload a Clearer Photo'
 					shoppingSessionId={shoppingSessionId}
 					className='w-full'
-				/>
+				/>}
 				<TicketActions
 					ticket={{ id: ticketId, ocr_status: failed ? 'failed' : 'completed' }}
 					allowRetry
