@@ -1,7 +1,7 @@
 import { ApiServiceError, ErrorCode } from '@/lib/api/http'
-import { OCR_BUSY_MESSAGE, OCR_REQUEST_TIMEOUT_MS, OCR_STALE_AFTER_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '@/lib/config/ocr-policy'
+import { OCR_BUSY_MESSAGE, OCR_MODELS, OCR_REQUEST_TIMEOUT_MS, OCR_STALE_AFTER_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '@/lib/config/ocr-policy'
 import type { createAuthenticatedClient } from '@/lib/api/auth'
-import { extractGeminiText, fetchWithRetry } from '../../../../supabase/functions/_shared/ocr-outcome'
+import { extractGeminiText, generateWithModelFallback } from '../../../../supabase/functions/_shared/ocr-outcome'
 import { RECEIPT_LINE_ITEM_INSTRUCTIONS } from '../../../../supabase/functions/_shared/receipt-items'
 import { agreeOnPurchaseDate, parseOcrPayload, purchaseDateToStore, receiptMetadataInstructions } from '../../../../supabase/functions/_shared/receipt-store'
 
@@ -36,6 +36,8 @@ export async function requestTicketOcr(supabase: Supabase, userId: string, ticke
     await runGeminiTicketOcr(supabase, userId, ticketId, imageUrls, attemptStartedAt, controller.signal)
     return
   } catch (error) {
+    // The person only sees an approved message; the server log keeps the cause.
+    console.error('[ocr] receipt read failed', { ticketId, timedOut: controller.signal.aborted, error: error instanceof OcrProviderError ? `HTTP ${error.status}` : error instanceof Error ? `${error.name}: ${error.message}` : String(error) })
     if (controller.signal.aborted) message = OCR_TIMEOUT_MESSAGE
     else if (error instanceof OcrProviderError && error.status === 429) {
 			message = OCR_BUSY_MESSAGE
@@ -71,10 +73,12 @@ async function runGeminiTicketOcr(supabase: Supabase, userId: string, ticketId: 
     const bytes = new Uint8Array(await imageResponse.arrayBuffer())
     let binary = ''
     for (const byte of bytes) binary += String.fromCharCode(byte)
-    const response = await fetchWithRetry(() => fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=' + apiKey, {
-      method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: imageResponse.headers.get('content-type') ?? 'image/jpeg', data: btoa(binary) } }] }], generationConfig: { temperature: 0, response_mime_type: 'application/json', media_resolution: 'MEDIA_RESOLUTION_HIGH' } }),
-    }), { signal })
+    const contents = [{ parts: [{ text: prompt }, { inline_data: { mime_type: imageResponse.headers.get('content-type') ?? 'image/jpeg', data: btoa(binary) } }] }]
+    // The key goes in a header, never in the URL, so it cannot leak through a logged request or error.
+    const response = await generateWithModelFallback(OCR_MODELS, (model, attemptSignal) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model.name}:generateContent`, {
+      method: 'POST', signal: attemptSignal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({ contents, generationConfig: { temperature: 0, response_mime_type: 'application/json', media_resolution: 'MEDIA_RESOLUTION_HIGH', thinkingConfig: { thinkingLevel: model.thinkingLevel } } }),
+    }), { signal, onFallback: (model, reason) => console.warn('[ocr] falling back from', model.name, { ticketId, image: index + 1, reason }) })
     if (!response.ok) throw new OcrProviderError(response.status)
     const answer = extractGeminiText(await response.json())
     if ('reason' in answer) throw new Error(answer.reason)
