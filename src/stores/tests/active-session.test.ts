@@ -1,20 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { createQueryBuilder } from '@/test/helpers'
-
-// Mock the client-side Supabase client
-vi.mock('@/lib/supabase/client', () => ({
-  createClient: vi.fn(),
-}))
-
-import { createClient } from '@/lib/supabase/client'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useActiveSessionStore, initActiveSession } from '@/stores/active-session'
 
-const mockedCreateClient = vi.mocked(createClient)
+const fetchMock = vi.fn()
 
 beforeEach(() => {
+  fetchMock.mockReset()
+  vi.stubGlobal('fetch', fetchMock)
   // Reset store to initial state
   useActiveSessionStore.setState({ sessions: [], activeSession: null, otherCount: 0, isLoaded: false })
 })
+
+afterEach(() => vi.unstubAllGlobals())
 
 describe('useActiveSessionStore', () => {
   it('derives the newest active session and counts the others', () => {
@@ -48,13 +44,7 @@ describe('useActiveSessionStore', () => {
 describe('initActiveSession', () => {
   it('sets session when active session exists', async () => {
     const session = { id: 'session-1', name: 'Shopping Trip', base_list_id: 'l1', started_at: '2026-01-02T00:00:00Z' }
-    const sessionData = [{ ...session, user_id: 'u1' }, { id: 'shared-trip', user_id: 'u2' }]
-    const builder = createQueryBuilder({ data: sessionData, error: null })
-
-    mockedCreateClient.mockReturnValue({
-      auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
-      from: vi.fn().mockReturnValue(builder),
-    } as unknown as ReturnType<typeof createClient>)
+    fetchMock.mockResolvedValue(Response.json({ data: [{ ...session, isOwned: true }, { id: 'shared-trip', isOwned: false }] }))
 
     await initActiveSession()
 
@@ -65,12 +55,7 @@ describe('initActiveSession', () => {
   })
 
   it('sets null when no active session', async () => {
-    const builder = createQueryBuilder({ data: [], error: null })
-
-    mockedCreateClient.mockReturnValue({
-      auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
-      from: vi.fn().mockReturnValue(builder),
-    } as unknown as ReturnType<typeof createClient>)
+    fetchMock.mockResolvedValue(Response.json({ data: [] }))
 
     await initActiveSession()
 
@@ -80,10 +65,7 @@ describe('initActiveSession', () => {
   })
 
   it('sets null when user is not authenticated', async () => {
-    mockedCreateClient.mockReturnValue({
-      auth: { getUser: vi.fn().mockResolvedValue({ data: { user: null } }) },
-      from: vi.fn(),
-    } as unknown as ReturnType<typeof createClient>)
+    fetchMock.mockResolvedValue(new Response(null, { status: 401 }))
 
     await initActiveSession()
 
@@ -93,10 +75,7 @@ describe('initActiveSession', () => {
   })
 
   it('handles errors gracefully', async () => {
-    mockedCreateClient.mockReturnValue({
-      auth: { getUser: vi.fn().mockRejectedValue(new Error('network error')) },
-      from: vi.fn(),
-    } as unknown as ReturnType<typeof createClient>)
+    fetchMock.mockRejectedValue(new Error('network error'))
 
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => { })
 

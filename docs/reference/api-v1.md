@@ -1,6 +1,6 @@
 # API v1 repository reference
 
-Route Handler reference updated on 2026-11-24. This inventory describes current behavior; it is not a complete OpenAPI
+Route Handler reference updated on 2026-12-03. This inventory describes current behavior; it is not a complete OpenAPI
 contract or proof of policy compliance. [AGENTS.md](../../AGENTS.md) defines the API baseline, and the `nextjs-saas-rest-api` skill it names holds the detailed rules.
 
 ## Authentication and responses
@@ -53,11 +53,12 @@ strings. The inventory maps directly to [`src/app/api/v1/`](../../src/app/api/v1
 | `/base-lists/{baseListId}` | GET, PATCH, DELETE | Read, update, or delete a list. DELETE returns `409 CONFLICT` while the list has an active trip. Each item in a list read includes its usual-store summary. Shared reads are experimental. |
 | `/base-lists/{baseListId}/items` | POST | Create an item; list ID comes from the path. |
 | `/base-lists/{baseListId}/items` | PATCH | Check or uncheck items for the next trip in one request: strict body `{ "changes": [{ "item_id", "needed" }] }`, 1–250 entries, each item once. Returns `{ "data": { "updated" } }`, the rows that changed; sending the same body again is safe. See [next-trip checks](#next-trip-checks). |
+| `/navigation-summary` | GET | Returns `data.listsCount` for owned lists and `data.receiptsWaiting` for completed owned receipts without a base list. |
 | `/spending` | GET | `?from=<ISO datetime with offset>&to=<ISO datetime with offset>` returns the caller's known spending totals for a range of at most 92 days. |
 | `/base-list-items/{itemId}` | PATCH, DELETE | Update/delete an item; PATCH can set or clear its usual store. |
-| `/shopping-sessions` | GET, POST | History/default completed read, or create a session optionally scoped to a store. `?status=active` returns the most recent visible active session. |
+| `/shopping-sessions` | GET, POST | History/default completed read, or create a session optionally scoped to a store. `?status=active` returns the most recent visible active session or null. Add `&view=summary` for up to 100 visible trips with `id`, `name`, `base_list_id`, `store_id`, `started_at`, and `isOwned`, newest first. |
 | `/shopping-sessions/{sessionId}` | GET, PATCH, DELETE | Read/update a session, including its store and each item's scope flag; DELETE invokes cancellation. PATCH cannot set `status` to `completed`. |
-| `/shopping-sessions/{sessionId}/complete` | POST | Complete the session and always apply its checked items to the base list, in one database transaction. |
+| `/shopping-sessions/{sessionId}/complete` | POST | Complete the session and always apply its checked items to the base list, in one database transaction. Requires at least one checked item; an empty trip returns `409` and may be cancelled instead. |
 | `/shopping-sessions/{sessionId}/items` | POST | Create a session item. |
 | `/shopping-sessions/{sessionId}/available-receipts` | GET | List the caller's receipts that can still be attached to this trip. |
 | `/shopping-session-items/{itemId}` | PATCH, DELETE | PATCH retired: `410 CLIENT_UPDATE_REQUIRED`, reload and use the [v2 conditional editor](api-v2.md). DELETE remains an explicit active-trip operation. |
@@ -65,6 +66,7 @@ strings. The inventory maps directly to [`src/app/api/v1/`](../../src/app/api/v1
 | `/shopping-sessions/{sessionId}/cancel` | POST | Deprecated alias; see compatibility table. |
 | `/tickets` | GET, POST | List receipts (each with `store`: the confirmed store's `id` and `name`, or null) or upload multipart photos. Optional `?source=direct` lists receipts uploaded outside a trip; without it, GET retains the full collection. |
 | `/tickets/{ticketId}` | GET, PATCH, DELETE | Read receipt/items (with `store` and `store_suggestion`), assign or clear its store and update group assignment, or delete. |
+| `/tickets/{ticketId}/image-urls` | GET | Returns `data.urls` in stored photo order. Only the receipt owner may request them. URLs expire after one hour. |
 | `/tickets/{ticketId}/status` | GET | `{ "data": { "ocr_status": "pending" } }`; status can also be processing/completed/failed. |
 | `/tickets/{ticketId}/retry-ocr` | POST | Clear extracted items and restart processing. |
 | `/tickets/{ticketId}/matches` | GET | Optional `?base_list_id=`; when omitted, chooses the receipt's own list, its latest prior list, then the owner's oldest list. Returns match and suggestion data for each receipt line plus the selected list in `meta.base_list`. |
@@ -74,9 +76,6 @@ strings. The inventory maps directly to [`src/app/api/v1/`](../../src/app/api/v1
 | `/tickets/{ticketId}/merge-to-base-list` | POST | Merge selected receipt items into an existing list, applying optional `links` from the review step. |
 | `/tickets/{ticketId}/create-base-list` | POST | Create a list from selected receipt items; currently returns `200`. |
 | `/tickets/{ticketId}/assign-group` | POST | Deprecated alias; see compatibility table. |
-| `/tickets/maintenance/orphaned-images` | GET | Invoke orphan-image report RPC. |
-| `/tickets/maintenance/cleanup-orphaned-images` | POST | Invoke image-cleanup RPC; mutates storage/data. |
-| `/tickets/maintenance/mark-stuck-as-failed` | POST | Invoke stuck-ticket recovery RPC; mutates statuses. |
 | `/base-lists/{baseListId}/invites` | GET, POST | Experimental owner invite management. |
 | `/base-lists/{baseListId}/invites/{inviteId}` | DELETE | Experimental invite revocation. |
 | `/base-lists/{baseListId}/collaborators` | GET | Experimental collaborator list. |
@@ -172,8 +171,8 @@ Examples contain no real identifiers or credentials. See [limits](limits.md) for
 
 | Existing route | Successor | Current behavior |
 | --- | --- | --- |
-| `POST /api/upload-ticket` | `POST /api/v1/tickets` | Legacy `202` returns bare `{ "ticketId": "..." }`; v1 wraps `data`. Legacy errors are `{ "error": "message" }`. No deprecation headers in this handler. |
-| `GET /api/tickets/{ticketId}/status` | `GET /api/v1/tickets/{ticketId}/status` | Legacy returns bare status; v1 wraps `data`. No deprecation headers in this handler. |
+| `POST /api/upload-ticket` | `POST /api/v1/tickets` | Legacy `202` returns bare `{ "ticketId": "..." }`; v1 wraps `data`. Legacy errors are `{ "error": "message" }`. |
+| `GET /api/tickets/{ticketId}/status` | `GET /api/v1/tickets/{ticketId}/status` | Legacy returns bare status; v1 wraps `data`. |
 | `GET /api/v1/shopping-sessions/active` | `GET /api/v1/shopping-sessions?status=active` | Deprecated headers are emitted. |
 | `POST /api/v1/shopping-sessions/{sessionId}/cancel` | `DELETE /api/v1/shopping-sessions/{sessionId}` | Deprecated POST returns `{ "data": { "success": true } }`; DELETE returns `204`. |
 | `POST /api/v1/tickets/{ticketId}/assign-group` | `PATCH /api/v1/tickets/{ticketId}` | Deprecated body uses `groupId`; successor uses `group_id` and accepts null. |
@@ -258,10 +257,7 @@ with a generic message and leaves the session active. Source:
 [`complete-session-rpc.ts`](../../src/lib/server/services/complete-session-rpc.ts) and the
 [migration](../../supabase/migrations/20261023000000_pantry_defaults_and_session_completion.sql).
 
-The three deprecated v1 aliases emit `Deprecation: true`, `Sunset: Wed, 30 Sep 2026 23:59:59 GMT`, and a successor `Link`.
-They still exist after that advertised sunset as of this review. [Open question: agree a revised compatibility/removal
-plan and check remaining callers before changing routes or dates.] New clients should use successors; removing existing
-handlers is outside this documentation change.
+All five aliases emit `Deprecation: true`, a successor `Link`, and `Sunset: Sat, 05 Dec 2026 05:59:59 GMT` by default (Fri, 04 Dec 2026 at 23:59:59 UTC−6). `API_LEGACY_SUNSET` can override the announcement. Each alias stays available until its announced date has passed and production telemetry shows 30 consecutive days without real calls to that alias. The `api.legacy_request` event records the route template and HTTP status. See the [verification record](../../openspec/changes/canonicalize-versioned-api/verification.md).
 
 `GET /api/health` is an operational endpoint outside the product versioned envelope. It returns status, timestamp,
 API/database checks, and `200` or `503`. See the [deployment checks](../runbooks/deploy.md#publish-and-check).

@@ -102,7 +102,7 @@ export function UploadTicketForm({ onSuccess, initialFiles, shoppingSessionId, o
 		try {
 			const formData = buildUploadFormData(data.files, shoppingSessionId)
 
-			const response = await fetch('/api/upload-ticket', {
+			const response = await fetch('/api/v1/tickets', {
 				method: 'POST',
 				body: formData,
 			})
@@ -113,7 +113,7 @@ export function UploadTicketForm({ onSuccess, initialFiles, shoppingSessionId, o
 				throw new Error('We couldn’t upload your receipt. Check your connection and try again.')
 			}
 
-			const ticketId = result?.ticketId || result?.data?.id || result?.id || null
+			const ticketId = result.data.ticketId
 			const outcome = getUploadSuccessOutcome({ ticketId, fromTrip: Boolean(shoppingSessionId) })
 			toast.success('Receipt uploaded', { description: outcome.toastDescription })
 			onSuccess?.()

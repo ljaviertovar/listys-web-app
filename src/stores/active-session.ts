@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { createClient } from '@/lib/supabase/client'
 
 export type ActiveSessionSummary = { id: string; name?: string; base_list_id?: string; store_id?: string | null; started_at?: string | null; isOwned?: boolean }
 export type ActiveSession = ActiveSessionSummary | null
@@ -44,25 +43,9 @@ export default useActiveSessionStore
 // Initialize client-side: fetch initial active session (no Realtime, MVP)
 export async function initActiveSession() {
   try {
-    const supabase = createClient()
-    const { data: userData } = await supabase.auth.getUser()
-    const user = userData?.user
-    if (!user) {
-      useActiveSessionStore.getState().setSessions([])
-      return
-    }
-
-    // No user_id filter: RLS restricts to sessions the user owns OR is a collaborator on.
-    const { data: run } = await supabase
-      .from('shopping_sessions')
-      .select('id, name, base_list_id, store_id, started_at, user_id')
-      .eq('status', 'active')
-      .order('started_at', { ascending: false })
-      .limit(100)
-
-    useActiveSessionStore.getState().setSessions(
-      (run ?? []).map(({ user_id, ...session }) => ({ ...session, isOwned: user_id === user.id })),
-    )
+    const response = await fetch('/api/v1/shopping-sessions?status=active&view=summary')
+    const data = response.ok ? (await response.json() as { data: ActiveSessionSummary[] }).data : []
+    useActiveSessionStore.getState().setSessions(data)
   } catch (e) {
     console.error('initActiveSession error', e)
     useActiveSessionStore.getState().setSessions([])

@@ -6,6 +6,21 @@ Garantizar que cada viaje de compra completado enseñe a la lista base sin que e
 
 ## Requirements
 
+### Requirement: A completed trip contains a purchased item
+
+Una sesiÃ³n SHALL NOT pasar a `completed` si no tiene al menos un Ã­tem marcado como comprado. La base de datos MUST aplicar esta regla tanto al completar directamente como al completar al adjuntar un recibo. Una sesiÃ³n vacÃ­a puede cancelarse y eliminarse.
+
+#### Scenario: Complete an empty trip
+
+- **WHEN** el propietario intenta completar una sesiÃ³n sin Ã­tems marcados como comprados
+- **THEN** la operaciÃ³n falla con un conflicto accionable y la sesiÃ³n permanece activa
+- **AND** la interfaz indica que se debe marcar al menos un Ã­tem o cancelar el viaje
+
+#### Scenario: Cancel an empty trip
+
+- **WHEN** el propietario cancela una sesiÃ³n sin Ã­tems marcados como comprados
+- **THEN** la sesiÃ³n se elimina y no aparece en el historial de viajes
+
 ### Requirement: Completion always applies purchases to the base list
 
 Completar una sesión activa SHALL aplicar a su lista base todos los ítems marcados: los ítems existentes actualizan `purchase_count` y `last_purchased_at`, y los marcados que no existen en la lista se añaden con sus campos de enriquecimiento iniciales. Los ítems sin marcar MUST permanecer en la lista sin cambios. La interfaz y el contrato SHALL NOT ofrecer una forma de omitir este paso.

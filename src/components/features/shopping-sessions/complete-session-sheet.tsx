@@ -243,9 +243,18 @@ export function CompleteSessionSheet({
 			confirmLabel={saveError ? 'Try Again' : 'Complete Shopping'}
 			loadingLabel='Completing Shopping…'
 			loading={loading}
+			confirmDisabled={checked === 0}
 			onConfirm={() => handleComplete(false)}
 			testId='complete-session-sheet'
 		>
+			{checked === 0 ? (
+				<WarningAlert testId='complete-session-no-purchases' role='note'>
+					<div>
+						<AlertTitle>No purchased items yet</AlertTitle>
+						<AlertDescription>Select at least one item as purchased to complete this trip. You can cancel the trip if nothing was purchased.</AlertDescription>
+					</div>
+				</WarningAlert>
+			) : null}
 			{saveError ? (
 				errorAlert
 			) : (

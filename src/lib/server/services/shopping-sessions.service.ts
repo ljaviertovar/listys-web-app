@@ -72,6 +72,16 @@ export async function completeShoppingSession(id: string, data: unknown) {
   return { success: true, sync }
 }
 
+export async function listActiveShoppingSessionSummaries() {
+  const { supabase, user } = await createAuthenticatedClient()
+  // RLS includes trips shared with the signed-in collaborator.
+  const { data, error } = await supabase.from('shopping_sessions')
+    .select('id, name, base_list_id, store_id, started_at, user_id')
+    .eq('status', 'active').order('started_at', { ascending: false }).order('id').limit(100)
+  if (error) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to load active trips.')
+  return (data ?? []).map(({ user_id, ...session }) => ({ ...session, isOwned: user_id === user.id }))
+}
+
 export async function getActiveShoppingSession() {
   const { supabase } = await createAuthenticatedClient()
 

@@ -121,15 +121,3 @@ export async function deleteTicket(id: string) {
 export async function retryTicketOCR(id: string) {
   return apiPost(`/api/v1/tickets/${id}/retry-ocr`)
 }
-
-export async function markStuckTicketsAsFailed() {
-  return apiPost('/api/v1/tickets/maintenance/mark-stuck-as-failed')
-}
-
-export async function getOrphanedStorageImages() {
-  return apiGet('/api/v1/tickets/maintenance/orphaned-images')
-}
-
-export async function cleanupOrphanedStorageImages() {
-  return apiPost('/api/v1/tickets/maintenance/cleanup-orphaned-images')
-}

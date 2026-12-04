@@ -29,6 +29,8 @@ presence in the repository does not prove deployment.
 
 ## Publish and check
 
+Use the canonical v1 endpoints for smoke tests of receipt upload, polling, detail, and photos. Track `api.legacy_request` by route template in deployed application logs and exclude tagged synthetic smoke traffic from the retirement decision. Keep each alias until its announced date has elapsed and 30 consecutive days without real calls are documented.
+
 ### Receipt purchase-date release
 
 Review the additive [manual purchase-date migration](../../supabase/migrations/20261124120000_add_purchase_date_by_user.sql)

@@ -60,7 +60,7 @@ async function runGeminiTicketOcr(supabase: Supabase, userId: string, ticketId: 
     const bytes = new Uint8Array(await imageResponse.arrayBuffer())
     let binary = ''
     for (const byte of bytes) binary += String.fromCharCode(byte)
-    const response = await fetchWithRetry(() => fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=' + apiKey, {
+    const response = await fetchWithRetry(() => fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=' + apiKey, {
       method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: imageResponse.headers.get('content-type') ?? 'image/jpeg', data: btoa(binary) } }] }], generationConfig: { temperature: 0, response_mime_type: 'application/json', media_resolution: 'MEDIA_RESOLUTION_HIGH' } }),
     }), { signal })

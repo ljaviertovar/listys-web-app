@@ -1,15 +1,13 @@
-import { withApiHandler, success } from '@/lib/api/http'
+import { withProductApiHandler, success } from '@/lib/api/http'
 import { parseRouteParams } from '@/lib/api/zod'
-import { z } from 'zod'
+import { tokenParamsSchema } from '@/lib/validations/sharing'
 import { acceptInvite } from '@/lib/server/services/sharing.service'
 
-const tokenParams = z.object({
-  token: z.string().min(1),
-})
+export const maxDuration = 30
 
 export async function POST(_: Request, { params }: { params: Promise<unknown> }) {
-  return withApiHandler(async () => {
-    const { token } = await parseRouteParams(params, tokenParams)
+  return withProductApiHandler(async () => {
+    const { token } = await parseRouteParams(params, tokenParamsSchema)
     const data = await acceptInvite(token)
     return success(data)
   })

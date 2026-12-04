@@ -87,7 +87,7 @@ async function processImage(
   console.log('[DEBUG] Sending request to Gemini API...');
   // A busy provider (429, 5xx) or a dropped connection is tried once more before the photo counts as failed.
   const ocrResponse = await fetchWithRetry(() => fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${GEMINI_API_KEY}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${GEMINI_API_KEY}`,
     {
       method: 'POST',
       signal,

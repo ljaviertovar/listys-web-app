@@ -17,7 +17,7 @@ const REUSED_MESSAGE = 'That store was already in My Stores, so the receipt uses
  * page has been read again (the transition covers the refresh), so it never shows the old state with live buttons. When a
  * new store was created but could not be put on the receipt, a retry only assigns it, so no second store is created.
  */
-export function useTicketStore(ticketId: string) {
+export function useTicketStore(ticketId: string, onStoreUpdated?: () => void) {
 	const router = useRouter()
 	const [isPending, startTransition] = useTransition()
 	const [action, setAction] = useState<PendingAction | null>(null)
@@ -51,6 +51,7 @@ export function useTicketStore(ticketId: string) {
 
 			setRetryStoreId(null)
 			toast.success(result.reused ? REUSED_MESSAGE : success)
+			onStoreUpdated?.()
 			router.refresh()
 		})
 	}

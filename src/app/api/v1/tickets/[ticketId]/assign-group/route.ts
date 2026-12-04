@@ -1,3 +1,4 @@
+import { advertiseLegacyRoute } from '@/lib/api/legacy-route'
 import { z } from 'zod'
 
 import { withApiHandler, success } from '@/lib/api/http'
@@ -10,15 +11,14 @@ const assignGroupSchema = z.object({
 })
 
 export async function POST(request: Request, { params }: { params: Promise<unknown> }) {
+  let successor = '/api/v1/tickets/{ticketId}'
   const response = await withApiHandler(async () => {
     const { ticketId } = await parseRouteParams(params, ticketIdParamsSchema)
+    successor = '/api/v1/tickets/' + ticketId
     const body = await parseJsonBody(request, assignGroupSchema)
     const data = await assignTicketToGroup(ticketId, body.groupId)
     return success(data)
   })
 
-  response.headers.set('Deprecation', 'true')
-  response.headers.set('Sunset', 'Wed, 30 Sep 2026 23:59:59 GMT')
-  response.headers.set('Link', '</api/v1/tickets/{ticketId}>; rel="successor-version"')
-  return response
+  return advertiseLegacyRoute(response, 'POST /api/v1/tickets/{ticketId}/assign-group', successor)
 }

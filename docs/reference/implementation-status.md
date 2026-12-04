@@ -1,5 +1,9 @@
 # Implementation status
 
+## Canonical receipt and navigation API
+
+Signed-in remote verification exercised v1 upload from Receipts and a trip, status, detail, signed photos, navigation counts, and the active-trip selector. On 2026-12-03, OCR retry succeeded with 21 lines; attaching that receipt then completed its trip with no selected items because the request carried only the total. The empty-trip guard is now implemented locally, but its migration has not been applied to Supabase. Cross-user checks and remaining authenticated browser/API scenarios are pending. See the [validation record](../../openspec/changes/canonicalize-versioned-api/verification.md) for details and alias retirement criteria.
+
 ## Current behavior reviewed on 2026-11-24
 
 | Flow | Observed in the repository | Evidence |
@@ -178,7 +182,7 @@ The [API reference](api-v1.md) owns compatibility details; [limits](limits.md) o
 
 | Requirement | Observed behavior | Evidence |
 | --- | --- | --- |
-| FR-1 always sync | The completion sheet has no sync option; `POST /api/v1/shopping-sessions/{id}/complete` ignores `sync_to_base` and always applies checked items in one transaction, once per distinct item and trip. A repeated completion returns `409`; a full list skips the new items that do not fit and reports them; `PATCH` rejects `status: "completed"`. | [`complete-session-rpc.ts`](../../src/lib/server/services/complete-session-rpc.ts), [`complete-session-sheet.tsx`](../../src/components/features/shopping-sessions/complete-session-sheet.tsx), [`migration`](../../supabase/migrations/20261023000000_pantry_defaults_and_session_completion.sql), [API reference](api-v1.md#compatibility-and-migration) |
+| FR-1 always sync | The completion sheet has no sync option; `POST /api/v1/shopping-sessions/{id}/complete` ignores `sync_to_base` and always applies checked items in one transaction, once per distinct item and trip. At least one checked item is required; the database rejects empty completion while cancellation remains available. A repeated completion returns `409`; a full list skips the new items that do not fit and reports them; `PATCH` rejects `status: "completed"`. | [`complete-session-rpc.ts`](../../src/lib/server/services/complete-session-rpc.ts), [`complete-session-sheet.tsx`](../../src/components/features/shopping-sessions/complete-session-sheet.tsx), [`migration`](../../supabase/migrations/20261203192224_prevent_empty_trip_completion.sql), [API reference](api-v1.md#compatibility-and-migration) |
 | FR-2 default Pantry | `ensure_default_pantry` creates the default group and "Pantry" once for a user who owns no list; it is awaited before the dashboard reads. A user with lists is untouched and gets no default group yet. | [`dashboard-content.tsx`](../../src/components/features/dashboard/dashboard-content.tsx), [`default-pantry.service.ts`](../../src/lib/server/services/default-pantry.service.ts) |
 | FR-3 average price | Base-list and session rows show `average_price` when it is above zero; the running session shows an estimated total and how many items are priced. Nothing is written. | [`average-price.tsx`](../../src/components/features/list-items/average-price.tsx), [`build-session-price-estimate.ts`](../../src/components/features/shopping-sessions/helpers/build-session-price-estimate.ts) |
 

@@ -1,12 +1,12 @@
 export const maxDuration = 120
 
-import { withApiHandler, success } from '@/lib/api/http'
+import { withProductApiHandler, success, ApiServiceError, ErrorCode } from '@/lib/api/http'
 import { parseSearchParams } from '@/lib/api/zod'
 import { ticketsQuerySchema } from '@/lib/validations/api/common'
 import { getTickets, uploadTicket } from '@/lib/server/services/tickets.service'
 
 export async function GET(request: Request) {
-  return withApiHandler(async () => {
+  return withProductApiHandler(async () => {
     const { source } = parseSearchParams(request, ticketsQuerySchema)
     const data = await getTickets(source)
     return success(data)
@@ -14,8 +14,20 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  return withApiHandler(async () => {
-    const formData = await request.formData()
+  return withProductApiHandler(async () => {
+    const contentType = request.headers.get('content-type') ?? ''
+    if (!/^multipart\/form-data(?:;|$)/i.test(contentType)) {
+      throw new ApiServiceError(415, ErrorCode.BAD_REQUEST, 'Send the photos as multipart form data.')
+    }
+    const formData = await request.formData().catch(() => {
+      throw new ApiServiceError(400, ErrorCode.BAD_REQUEST, 'Invalid multipart form data.')
+    })
+    const fields = new Set(['store_name', 'group_id', 'shopping_session_id'])
+    for (const field of new Set(formData.keys())) {
+      if (field !== 'files' && (!fields.has(field) || formData.getAll(field).length > 1)) {
+        throw new ApiServiceError(422, ErrorCode.VALIDATION_ERROR, 'Unexpected or repeated upload field.')
+      }
+    }
     const data = await uploadTicket(formData)
     return success(data, 202)
   })

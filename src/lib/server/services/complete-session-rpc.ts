@@ -37,6 +37,9 @@ export async function completeSessionViaRpc(
     if (error.message === 'SESSION_NOT_ACTIVE') {
       throw new ApiServiceError(409, ErrorCode.CONFLICT, 'This shopping session is already completed.')
     }
+    if (error.message === 'NO_PURCHASED_ITEMS') {
+      throw new ApiServiceError(409, ErrorCode.CONFLICT, 'Select at least one item as purchased before completing this trip. You can cancel an empty trip instead.')
+    }
     console.error('[complete-session] completion failed', { code: error.code })
     throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, COMPLETE_SESSION_FAILED_MESSAGE)
   }

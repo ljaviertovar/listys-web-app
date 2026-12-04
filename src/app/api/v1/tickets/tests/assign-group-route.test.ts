@@ -35,6 +35,6 @@ describe('POST /api/v1/tickets/:ticketId/assign-group (deprecated)', () => {
     expect(mockedAssignTicketToGroup).toHaveBeenCalledWith(TICKET_ID, GROUP_ID)
     expect(response.headers.get('Deprecation')).toBe('true')
     expect(response.headers.get('Sunset')).toBeTruthy()
-    expect(response.headers.get('Link')).toContain('/api/v1/tickets/{ticketId}')
+    expect(response.headers.get('Link')).toContain('/api/v1/tickets/' + TICKET_ID)
   })
 })

@@ -82,12 +82,21 @@ export function fromUnknownError(error: unknown, requestId: string) {
   return failure(500, ErrorCode.INTERNAL_ERROR, message, { requestId })
 }
 
-export async function withApiHandler<T>(handler: (ctx: { requestId: string }) => Promise<NextResponse<T> | Response>) {
+export async function withApiHandler<T>(handler: (ctx: { requestId: string }) => Promise<NextResponse<T> | Response>, hideInternalErrors = false) {
   const requestId = crypto.randomUUID()
 
   try {
     return await handler({ requestId })
   } catch (error) {
+    if (hideInternalErrors && (!(error instanceof ApiServiceError) || error.status >= 500)) {
+      return failure(error instanceof ApiServiceError ? error.status : 500,
+        error instanceof ApiServiceError ? error.code : ErrorCode.INTERNAL_ERROR,
+        'Something went wrong. Please try again.', { requestId })
+    }
     return fromUnknownError(error, requestId)
   }
+}
+
+export function withProductApiHandler<T>(handler: (ctx: { requestId: string }) => Promise<NextResponse<T> | Response>) {
+  return withApiHandler(handler, true)
 }
