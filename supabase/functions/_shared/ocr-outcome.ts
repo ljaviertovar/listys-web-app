@@ -58,6 +58,63 @@ export async function fetchWithRetry(send: () => Promise<Response>, options: Ret
   }
 }
 
+export interface OcrModel {
+  name: string
+  thinkingLevel?: string
+  /** How long this model may take before the next one is asked. The last model gets whatever is left of the deadline. */
+  budgetMs?: number
+}
+
+/** Another model may succeed where this one is busy, down, gone or too slow; a bad key or bad request will fail anywhere. */
+function shouldFallBack(status: number): boolean {
+  return isRetryableStatus(status) || status === 404
+}
+
+interface FallbackOptions {
+  signal: AbortSignal
+  delayMs?: number
+  sleep?: (ms: number) => Promise<void>
+  /** Called when a model is left for the next one, so the caller can log why. */
+  onFallback?: (model: OcrModel, reason: string) => void
+}
+
+/**
+ * Asks each model in turn and returns the first usable answer. Only the last model is retried, so a busy primary does not
+ * spend the fallback's time. The answer of the last model, or a non-retryable one, is returned as it is; when the caller's
+ * signal aborts, the abort is thrown.
+ */
+export async function generateWithModelFallback(
+  models: readonly OcrModel[],
+  send: (model: OcrModel, signal: AbortSignal) => Promise<Response>,
+  { signal, delayMs, sleep, onFallback }: FallbackOptions,
+): Promise<Response> {
+  for (const [index, model] of models.entries()) {
+    const isLast = index === models.length - 1
+    const attempt = new AbortController()
+    const forward = () => attempt.abort(signal.reason)
+    signal.throwIfAborted()
+    // The returned response keeps this link, so reading its body still stops when the caller aborts.
+    signal.addEventListener('abort', forward, { once: true })
+    const timer = !isLast && model.budgetMs
+      ? setTimeout(() => attempt.abort(new DOMException(`${model.name} exceeded its ${model.budgetMs} ms budget`, 'TimeoutError')), model.budgetMs)
+      : undefined
+
+    try {
+      const response = await fetchWithRetry(() => send(model, attempt.signal), { signal: attempt.signal, retries: isLast ? 1 : 0, delayMs, sleep })
+      if (response.ok || isLast || !shouldFallBack(response.status)) return response
+      await response.body?.cancel().catch(() => {})
+      onFallback?.(model, `HTTP ${response.status}`)
+    } catch (error) {
+      if (isLast || signal.aborted) throw error
+      onFallback?.(model, attempt.signal.aborted ? `no answer within ${model.budgetMs} ms` : error instanceof Error ? error.message : String(error))
+    } finally {
+      clearTimeout(timer)
+    }
+    signal.removeEventListener('abort', forward)
+  }
+  throw new Error('No OCR model is configured')
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }

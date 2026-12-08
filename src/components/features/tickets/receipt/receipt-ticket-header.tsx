@@ -15,6 +15,8 @@ interface Props {
 	facts: string[]
 	/** The recorded total of a read receipt, already formatted. */
 	total?: string | null
+	/** Whether the printed ticket shows; a receipt that could not be read keeps only the back link, and its error screen names the page. */
+	ticket?: boolean
 }
 
 const RULE = 'border-t-[1.5px] border-dashed border-paper-line dark:border-border'
@@ -23,7 +25,7 @@ const RULE = 'border-t-[1.5px] border-dashed border-paper-line dark:border-borde
  * The header of a receipt's screen, printed as the receipt itself: the only place in the product where the paper is literal. It
  * keeps the screen header's slots (back link, title, status, facts); the lines under it are work and stay plain cards.
  */
-export function ReceiptTicketHeader({ title, back, status, dates, facts, total }: Props) {
+export function ReceiptTicketHeader({ title, back, status, dates, facts, total, ticket = true }: Props) {
 	return (
 		<header
 			data-testid='receipt-ticket-header'
@@ -34,7 +36,7 @@ export function ReceiptTicketHeader({ title, back, status, dates, facts, total }
 				label={back.label}
 				variant='screen'
 			/>
-			<TornPaper
+			{ticket ? <TornPaper
 				surface='card'
 				testId='receipt-ticket'
 				className='w-full max-w-xl'
@@ -61,7 +63,7 @@ export function ReceiptTicketHeader({ title, back, status, dates, facts, total }
 						<span>{total}</span>
 					</p>
 				) : null}
-			</TornPaper>
+			</TornPaper> : null}
 		</header>
 	)
 }
