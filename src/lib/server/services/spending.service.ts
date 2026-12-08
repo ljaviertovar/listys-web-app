@@ -7,6 +7,9 @@ import { readAllRows, readAllRowsForIds } from './read-all-rows'
 
 export type SpendingStoreDto = { id: string; name: string; total: number }
 
+/** What the eligible receipts of one calendar day add up to (`date` is YYYY-MM-DD in the requested time zone). */
+export type SpendingDayDto = { date: string; total: number }
+
 export type SpendingSummaryDto = {
 	from: string
 	to: string
@@ -27,6 +30,10 @@ export type SpendingSummaryDto = {
 	categories: Array<{ name: string; total: number }>
 	previous_receipt_total: number | null
 	change_percent: number | null
+	/** Receipt spend per day of the range, oldest first; days without receipts are left out. Empty for all time. */
+	daily_totals: SpendingDayDto[]
+	/** The same for the comparison range, when one was asked for. */
+	previous_daily_totals: SpendingDayDto[] | null
 	/** When the oldest receipt of the user was added, whatever the range: since when the app has been collecting. */
 	first_receipt_at: string | null
 	last_receipt_at: string | null
@@ -68,6 +75,13 @@ function filterReceipts<T extends { or(filter: string): T; gte(column: string, v
 		: query.or(range.filter)
 }
 
+/** The calendar day of an instant in a time zone, as YYYY-MM-DD: what a receipt without a purchase date counts on. */
+function calendarDateIn(instant: string, timeZone: string) {
+	const parts = new Intl.DateTimeFormat('en', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(instant))
+	const part = (name: Intl.DateTimeFormatPartTypes) => parts.find(entry => entry.type === name)?.value ?? ''
+	return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`
+}
+
 function isMissingPurchaseDateColumn(error: { code?: string } | null) {
 	return error?.code === '42703' || error?.code === 'PGRST204'
 }
@@ -76,7 +90,8 @@ type StoreReference = { id: string; name: string }
 type AmountRow = { total_amount: number | null; store: StoreReference | StoreReference[] | null }
 type TripAmountRow = AmountRow & { id: string }
 type AttachedReceiptAmountRow = AmountRow & { shopping_session_id: string; attached_total_amount: number | null }
-async function getReceiptBackedSummary(supabase: Awaited<ReturnType<typeof createAuthenticatedClient>>['supabase'], userId: string, range: ReturnType<typeof receiptRange> | null) {
+type ReceiptDateFields = { purchase_date?: string | null; created_at: string | null }
+async function getReceiptBackedSummary(supabase: Awaited<ReturnType<typeof createAuthenticatedClient>>['supabase'], userId: string, range: ReturnType<typeof receiptRange> | null, timeZone: string) {
 	const sessions = await readAllRows((start, end) => supabase.from('shopping_sessions').select('id').eq('user_id', userId).in('status', ['active', 'completed']).order('id').range(start, end))
 	if (sessions.error) {
 		console.error('[spending] could not load receipt-backed summary', { code: sessions.error.code })
@@ -84,8 +99,11 @@ async function getReceiptBackedSummary(supabase: Awaited<ReturnType<typeof creat
 	}
 	const tripIds = (sessions.data ?? []).map(session => session.id)
 	const readReceiptSets = async (uploadDateOnly = false) => {
+		const fullColumns = 'id, purchase_date, created_at, total_amount, attached_total_amount, store:stores(id, name)'
+		// Without the purchase date column the day of a receipt is its upload day; the row type keeps the field, read as absent.
+		const columns = (uploadDateOnly ? 'id, created_at, total_amount, attached_total_amount, store:stores(id, name)' : fullColumns) as typeof fullColumns
 		const receiptQuery = () => filterReceipts(supabase.from('tickets')
-			.select('id, total_amount, attached_total_amount, store:stores(id, name)')
+			.select(columns)
 			.eq('user_id', userId)
 			.order('id'), range, uploadDateOnly)
 		const standalone = await readAllRows((start, end) => receiptQuery()
@@ -126,7 +144,9 @@ async function getReceiptBackedSummary(supabase: Awaited<ReturnType<typeof creat
 	const spendableReceipts = [...receipts.values()].flatMap(receipt => {
 		const total = receipt.attached_total_amount ?? receipt.total_amount
 		if (typeof total !== 'number' || !Number.isFinite(total) || total < 0) return []
-		return [{ id: receipt.id, total_amount: total, store: receipt.store }]
+		const dates: ReceiptDateFields = receipt
+		const day = dates.purchase_date ?? (dates.created_at ? calendarDateIn(dates.created_at, timeZone) : null)
+		return [{ id: receipt.id, total_amount: total, store: receipt.store, day }]
 	})
 	const ids = spendableReceipts.map(receipt => receipt.id)
 	const itemResult = await readAllRowsForIds(ids, (chunk, start, end) => supabase.from('ticket_items').select('ticket_id, category, price, quantity').in('ticket_id', chunk).order('id').range(start, end))
@@ -146,6 +166,9 @@ async function getReceiptBackedSummary(supabase: Awaited<ReturnType<typeof creat
 	}
 	const total = Math.round(spendableReceipts.reduce((sum, row) => sum + row.total_amount, 0) * 100) / 100
 	const unknownStoreTotal = spendableReceipts.reduce((sum, row) => sum + (getStore(row) ? 0 : row.total_amount), 0)
+	const byDay = new Map<string, number>()
+	// Over all time a per-day series has no reader (the pace is a month figure), so it is not built.
+	if (range) for (const row of spendableReceipts) if (row.day) byDay.set(row.day, (byDay.get(row.day) ?? 0) + row.total_amount)
 	return {
 		receipt_total: total,
 		receipt_count: spendableReceipts.length,
@@ -153,6 +176,7 @@ async function getReceiptBackedSummary(supabase: Awaited<ReturnType<typeof creat
 		receipt_stores: sumByStore(spendableReceipts).slice(0, MAX_SPENDING_STORES),
 		receipt_unknown_store_total: Math.round(unknownStoreTotal * 100) / 100,
 		categories: [...byCategory].map(([name, amount]) => ({ name, total: Math.round(amount * 100) / 100 })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)).slice(0, 5),
+		daily_totals: [...byDay].map(([date, amount]) => ({ date, total: Math.round(amount * 100) / 100 })).sort((a, b) => a.date.localeCompare(b.date)),
 	}
 }
 
@@ -217,8 +241,8 @@ export async function getSpending(request: Request) {
 			.is('shopping_session_id', null)
 			.order('id'), range)
 			.range(start, end)),
-		getReceiptBackedSummary(supabase, user.id, range),
-		comparison ? getReceiptBackedSummary(supabase, user.id, comparison) : Promise.resolve(null),
+		getReceiptBackedSummary(supabase, user.id, range, timeZone),
+		comparison ? getReceiptBackedSummary(supabase, user.id, comparison, timeZone) : Promise.resolve(null),
 		getReceiptEdgeAt(supabase, user.id, 'first'),
 		getReceiptEdgeAt(supabase, user.id, 'last'),
 	])
@@ -271,6 +295,7 @@ export async function getSpending(request: Request) {
 		...receiptSummary,
 		previous_receipt_total: previousTotal,
 		change_percent: previousTotal && previousTotal > 0 ? Math.round(((receiptSummary.receipt_total - previousTotal) / previousTotal) * 100) : null,
+		previous_daily_totals: previousReceiptSummary?.daily_totals ?? null,
 		first_receipt_at: firstReceiptAt,
 		last_receipt_at: lastReceiptAt,
 		first_purchase_date: summary?.first_purchase_date ?? null,

@@ -1,54 +1,48 @@
 import { UploadTicketDialog } from '@/components/features/tickets'
 import { MOBILE_DASHBOARD_SESSION_CLEARANCE } from '@/components/app'
+import type { PriceInsights } from '@/lib/api/endpoints'
 import { cn } from '@/utils'
 import { ActiveSessionBanner } from './active-session-banner'
-import { ListsSectionCard } from './lists-section-card'
 import { GetStartedCard } from './get-started-card'
+import { ListByStoreCard } from './list-by-store-card'
+import { MonthPaceCard } from './month-pace-card'
 import { MonthSpendingCard } from './month-spending-card'
-import { NoSessionBanner } from './no-session-banner'
-import { StoreVisitsCard } from './store-visits-card'
+import { MonthSpendingProvider } from './month-spending-provider'
+import { PriceWatchCard } from './price-watch-card'
 import { UpNextList } from './up-next-list'
 import { type DashboardModel } from './helpers/build-dashboard-model'
 
 interface Props {
 	model: DashboardModel
+	/** Null when the price insights could not be read: their cards say so instead of looking empty. */
+	priceInsights: PriceInsights | null
 	/** True when the active session belongs to someone else and was shared with the current user. */
 	isGuest?: boolean
 	hasLists: boolean
 }
 
 /**
- * The dashboard layout: greeting and monthly summary, then shopping activity, lists and store sections.
- * An account without data keeps the same layout (approved design A1): the cards show their empty states and the one
- * next step each section has.
+ * The dashboard answers "how is my spending going, and where should I shop": the month's spending (left from `lg`), its pace
+ * against last month, what needs a look, price moves and the default list's cost by store. On phones the cards stack in the
+ * order a person acts on them: spending, Up Next, pace, prices.
  */
-export function DashboardView({ model, isGuest = false, hasLists }: Props) {
-	const hasUpNext = model.upNext.length > 0
+export function DashboardView({ model, priceInsights, isGuest = false, hasLists }: Props) {
 	const { getStarted } = model
-	const shouldShowSpending = !getStarted || model.hasReceipts
-	const shouldShowLists = !getStarted || model.lists.items.length > 0
-	// The current step of "Get Started" already offers the next action, so the no-trip hero would only repeat it.
-	const showActivityHero = getStarted
-		? Boolean(model.activeSession || hasUpNext)
-		: Boolean(model.activeSession || model.lastTrip || model.startTarget || hasUpNext)
-	// Only an active trip keeps the banner while "Get Started" shows; "Up Next" then stands alone.
-	const showBanner = !getStarted || Boolean(model.activeSession)
-	// Store visits has no empty row of its own to show here: it comes back with its first visit.
-	const shouldShowStoreVisits = showActivityHero && (!getStarted || model.storeVisits.length > 0)
-	const showSections = shouldShowLists || shouldShowStoreVisits
-	// Without lists the hero already is the upload button, so the header one would just repeat it.
-	const showHeaderUpload = hasLists
+	const hasUpNext = model.upNext.length > 0
+	// A new account sees its next step instead of empty money cards; they come back with the first receipt.
+	const showMoney = !getStarted || model.hasReceipts
+	const defaultList = model.defaultList
 
 	return (
 		<div
 			data-testid='dashboard-view'
 			// Top space of the design's 20px: +4px on phones, and 12px less than the page gutter from `lg`.
 			className={cn(
-				'flex flex-col gap-6 pt-1 selection:bg-blue-200 selection:text-blue-950 md:gap-8 md:pt-0 lg:-mt-3 lg:gap-9',
+				'flex flex-col gap-6 pt-1 selection:bg-entity-list selection:text-entity-list-on md:gap-8 md:pt-0 lg:-mt-3 lg:gap-9',
 				model.activeSession && MOBILE_DASHBOARD_SESSION_CLEARANCE,
 			)}
 		>
-			{showHeaderUpload ? (
+			{hasLists ? (
 				// Phones upload from the tab bar's raised button, so this one only exists from `lg`.
 				<header className='hidden lg:flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>
 					<UploadTicketDialog
@@ -67,50 +61,51 @@ export function DashboardView({ model, isGuest = false, hasLists }: Props) {
 				/>
 			) : null}
 
-			{shouldShowSpending ? <MonthSpendingCard /> : null}
-
-			{showActivityHero ? (
-				<div className='grid grid-cols-1 items-stretch gap-6 lg:grid-cols-5'>
-					{showBanner ? (
-						<div className={cn(hasUpNext ? 'lg:col-span-3' : 'lg:col-span-5')}>
-							{model.activeSession ? (
-								<ActiveSessionBanner
-									session={model.activeSession}
-									isGuest={isGuest}
-									otherSessionCount={model.otherSessionCount}
-								/>
-							) : (
-								<NoSessionBanner
-									quickStart={model.quickStart}
-									startTarget={model.startTarget}
-									addItemsTarget={model.addItemsTarget}
-									lastTrip={model.lastTrip}
-									hasLists={hasLists}
-								/>
-							)}
-						</div>
-					) : null}
-					{hasUpNext && !getStarted ? (
-						<div className={cn(showBanner ? 'lg:col-span-2' : 'lg:col-span-5')}>
-							<UpNextList items={model.upNext} />
-						</div>
-					) : null}
-				</div>
+			{model.activeSession ? (
+				<ActiveSessionBanner
+					session={model.activeSession}
+					isGuest={isGuest}
+					otherSessionCount={model.otherSessionCount}
+				/>
 			) : null}
 
-			{showSections ? (
-				<div className='grid grid-cols-1 items-stretch gap-5 max-sm:-mt-1.5 max-sm:gap-4 sm:grid-cols-2 2xl:grid-cols-3'>
-					{shouldShowLists ? (
-						<ListsSectionCard
-							lists={model.lists}
-							activeSessionIds={model.activeSessionIds}
-						/>
-					) : null}
-					{shouldShowStoreVisits ? <StoreVisitsCard visits={model.storeVisits} /> : null}
+			<MonthSpendingProvider>
+				{/* Phones stack every card in one column with `order`; from `lg` each column wrapper becomes a real column. */}
+				<div className='flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start'>
+					<div className='contents lg:flex lg:flex-col lg:gap-6'>
+						{showMoney ? (
+							<div className='order-1 lg:order-none'>
+								<MonthSpendingCard />
+							</div>
+						) : null}
+					</div>
+					<div className='contents lg:col-span-2 lg:flex lg:flex-col lg:gap-6'>
+						{showMoney ? (
+							<div className='order-3 empty:hidden lg:order-none'>
+								{/* The card renders nothing without last month's data; the empty wrapper must not add a gap. */}
+								<MonthPaceCard />
+							</div>
+						) : null}
+						{hasUpNext ? (
+							<div className='order-2 lg:order-none'>
+								<UpNextList items={model.upNext} />
+							</div>
+						) : null}
+						{showMoney ? (
+							<div className='order-4 grid grid-cols-1 items-stretch gap-5 max-sm:gap-4 md:grid-cols-2 lg:order-none'>
+								<PriceWatchCard changes={priceInsights?.price_changes ?? null} />
+								{defaultList ? (
+									<ListByStoreCard
+										list={defaultList}
+										comparison={priceInsights ? priceInsights.list_comparison : undefined}
+										activeSessionId={model.activeSessionIds[defaultList.id]}
+									/>
+								) : null}
+							</div>
+						) : null}
+					</div>
 				</div>
-			) : null}
-
-			{getStarted && hasUpNext ? <UpNextList items={model.upNext} /> : null}
+			</MonthSpendingProvider>
 		</div>
 	)
 }

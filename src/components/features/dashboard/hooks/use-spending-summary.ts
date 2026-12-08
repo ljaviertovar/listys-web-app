@@ -11,7 +11,8 @@ type Outcome = { status: 'error' } | { status: 'ready'; summary: SpendingSummary
 /** The answer for one scope and one attempt: when either changes the old answer no longer fits, so the card is loading again. */
 type Answer = { scope: SpendingScope; attempt: number; outcome: Outcome }
 
-export function useSpendingSummary(scope: SpendingScope) {
+/** `enabled` false holds the request (the card is on another scope), so a scope nobody shows is not read. */
+export function useSpendingSummary(scope: SpendingScope, enabled = true) {
 	const [attempt, setAttempt] = useState(0)
 	const [answer, setAnswer] = useState<Answer | null>(null)
 	const { range, previousRange, timeZone } = useMemo(() => {
@@ -21,6 +22,7 @@ export function useSpendingSummary(scope: SpendingScope) {
 	}, [])
 
 	useEffect(() => {
+		if (!enabled) return
 		let active = true
 		const request = scope === 'all' ? getAllTimeSpending(timeZone) : getSpending(range.from, range.to, previousRange.from, previousRange.to, timeZone)
 		request.then(result => {
@@ -29,9 +31,9 @@ export function useSpendingSummary(scope: SpendingScope) {
 			setAnswer({ scope, attempt, outcome })
 		})
 		return () => { active = false }
-	}, [scope, attempt, range.from, range.to, previousRange.from, previousRange.to, timeZone])
+	}, [enabled, scope, attempt, range.from, range.to, previousRange.from, previousRange.to, timeZone])
 
 	const retry = useCallback(() => setAttempt(value => value + 1), [])
 	const current = answer && answer.scope === scope && answer.attempt === attempt ? answer.outcome : null
-	return { ...(current ?? { status: 'loading' as const }), retry }
+	return { ...(current ?? { status: 'loading' as const }), retry, timeZone }
 }
