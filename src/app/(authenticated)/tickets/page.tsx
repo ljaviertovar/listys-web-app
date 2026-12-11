@@ -33,6 +33,7 @@ export default async function TicketsPage() {
 				title='Receipts'
 				entity='receipt'
 				desc='Upload and manage your shopping receipts'
+				count={error ? undefined : { value: listItems.length, one: 'receipt', many: 'receipts' }}
 				aside={(
 					<Button asChild variant='outline' size='lg'>
 						<Link href='/stores'><HugeiconsIcon icon={Store03Icon} strokeWidth={1.8} className='size-3.5 text-violet-600' aria-hidden='true' />My Stores</Link>
