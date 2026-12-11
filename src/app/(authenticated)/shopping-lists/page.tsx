@@ -16,16 +16,22 @@ import type { BaseListWithCount } from '@/types'
 /** A list as the API returns it: the item count comes nested as `items: [{ count }]`. */
 type BaseListRow = Omit<BaseListWithCount, 'items_count'> & { items?: Array<{ count?: number }> }
 
+const CONTENT_CLASS_NAME = 'space-y-2 md:space-y-6'
+
 export default function ShoppingListsPage() {
 	return (
-		<>
-			<BaseListsPageHeader />
-			<PageContainer contentClassName='space-y-2 md:space-y-6'>
-				<Suspense fallback={<BaseListsSkeleton />}>
-					<BaseListsContent />
-				</Suspense>
-			</PageContainer>
-		</>
+		<Suspense
+			fallback={
+				<>
+					<BaseListsPageHeader />
+					<PageContainer contentClassName={CONTENT_CLASS_NAME}>
+						<BaseListsSkeleton />
+					</PageContainer>
+				</>
+			}
+		>
+			<BaseListsContent />
+		</Suspense>
 	)
 }
 
@@ -94,21 +100,29 @@ async function BaseListsContent() {
 		items_count: Array.isArray(list.items) ? list.items[0]?.count || 0 : 0,
 	}))
 
-	return error ? (
-		<RetryableError
-			message='We couldnâ€™t load your lists.'
-			href='/shopping-lists'
-			testId='base-lists-load-error'
-		/>
-	) : (
-		<BaseListsList
-			baseLists={baseListsWithCount}
-			activeSessionIds={Object.fromEntries((activeSessions ?? []).map(session => [session.base_list_id, session.id]))}
-			defaultListId={defaultListId}
-			showPantrySetup={showPantrySetup}
-			lastTripByList={lastTripByList}
-			sharedCountByList={sharedCountByList}
-			storesByList={storesByList}
-		/>
+	return (
+		<>
+			{/* The header waits for the lists because it shows how many there are. */}
+			<BaseListsPageHeader count={error ? undefined : baseListsWithCount.length} />
+			<PageContainer contentClassName={CONTENT_CLASS_NAME}>
+				{error ? (
+					<RetryableError
+						message='We couldn’t load your lists.'
+						href='/shopping-lists'
+						testId='base-lists-load-error'
+					/>
+				) : (
+					<BaseListsList
+						baseLists={baseListsWithCount}
+						activeSessionIds={Object.fromEntries((activeSessions ?? []).map(session => [session.base_list_id, session.id]))}
+						defaultListId={defaultListId}
+						showPantrySetup={showPantrySetup}
+						lastTripByList={lastTripByList}
+						sharedCountByList={sharedCountByList}
+						storesByList={storesByList}
+					/>
+				)}
+			</PageContainer>
+		</>
 	)
 }

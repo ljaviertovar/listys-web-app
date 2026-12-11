@@ -28,7 +28,7 @@ export default function GoogleButtonSignin({ typeSubmit, callbackUrl, disabled =
 			const { error } = await supabase.auth.signInWithOAuth({
 				provider: 'google',
 				options: {
-					redirectTo: `${window.location.origin}/auth/callback?next=${callbackUrl || '/dashboard'}`,
+					redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(callbackUrl || '/dashboard')}`,
 					queryParams: {
 						prompt: 'select_account',
 					},

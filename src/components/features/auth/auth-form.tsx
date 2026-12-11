@@ -21,7 +21,8 @@ import { AUTH_COPY, type AuthMode } from './helpers/auth-copy'
 import { describeAuthError } from './helpers/describe-auth-error'
 
 /** The sign-in and sign-up form: mode switch, Google, email and password with their errors, and the terms line. */
-export function AuthForm({ mode }: { mode: AuthMode }) {
+/** `next` must already be a safe in-app path (see `safeNextPath`). */
+export function AuthForm({ mode, next = '/dashboard' }: { mode: AuthMode; next?: string }) {
 	const router = useRouter()
 	const copy = AUTH_COPY[mode]
 	const isSignUp = mode === 'signup'
@@ -44,13 +45,13 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
 			const { error } = isSignUp
 				? await supabase.auth.signUp({
 						...values,
-						options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+						options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
 					})
 				: await supabase.auth.signInWithPassword(values)
 
 			if (error) throw error
 
-			router.push('/dashboard')
+			router.push(next)
 			router.refresh()
 		} catch (error: unknown) {
 			setServerError(
@@ -98,7 +99,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
 
 			<GoogleButtonSignin
 				typeSubmit={mode}
-				callbackUrl='/dashboard'
+				callbackUrl={next}
 				disabled={isSubmitting}
 				onError={() => setServerError('We couldn’t open Google sign-in. Try again.')}
 			/>

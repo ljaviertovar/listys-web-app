@@ -41,6 +41,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
 				entity='trip'
 				title='Trips'
 				desc='Every trip you have completed, newest first'
+				count={loadFailed ? undefined : { value: historyResult.data?.length ?? 0, one: 'trip', many: 'trips' }}
 			/>
 
 			<PageContainer>
