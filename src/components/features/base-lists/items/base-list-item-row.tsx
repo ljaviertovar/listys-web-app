@@ -12,6 +12,7 @@ import { StorePickerDialog } from '@/components/features/stores'
 import { formatItemName } from '@/utils'
 import type { BaseListItemWithStoreSummary } from '@/types'
 
+import { useReportBaseListItemEditing } from './base-list-editing-context'
 import { useBaseListItemRow } from './hooks/use-base-list-item-row'
 import { getItemPurchaseStats } from './helpers/item-purchase-stats'
 import { formatAlsoAt } from './helpers/item-store-summary'
@@ -40,6 +41,7 @@ export function BaseListItemRow({ item, onNeededChange, isLocked = false, isOwne
 	const name = formatItemName(item.name)
 	const alsoAt = formatAlsoAt(item.other_stores ?? [])
 	const pickerInfo = buildUsualStorePickerInfo(item)
+	useReportBaseListItemEditing(editing)
 
 	useEffect(() => {
 		if (!editing && shouldReturnFocus.current) {

@@ -21,7 +21,7 @@ interface AddItemSheetProps extends Omit<ButtonProps, 'children'> {
 }
 
 /** "Add Item": the button and the sheet with the form that adds an item to a base list or to a shopping session. */
-export function AddItemSheet({ target, label = 'Add Item', isLocked = false, open: controlledOpen, onOpenChange, trigger, ...buttonProps }: AddItemSheetProps) {
+export function AddItemSheet({ target, label = 'Add Item', isLocked = false, open: controlledOpen, onOpenChange, trigger, disabled, ...buttonProps }: AddItemSheetProps) {
 	const [ownOpen, setOwnOpen] = useState(false)
 	const open = controlledOpen ?? ownOpen
 	const setOpen = onOpenChange ?? setOwnOpen
@@ -35,7 +35,7 @@ export function AddItemSheet({ target, label = 'Add Item', isLocked = false, ope
 					variant='outline'
 					size='lg'
 					{...buttonProps}
-					disabled={isLocked}
+					disabled={isLocked || disabled}
 					data-testid={`add-item-button-${target.context}`}
 				>
 					<HugeiconsIcon
