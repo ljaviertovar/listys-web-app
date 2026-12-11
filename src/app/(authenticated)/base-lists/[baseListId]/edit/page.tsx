@@ -6,12 +6,12 @@ import { createClient } from '@/lib/supabase/server'
 
 import { PageContainer, PageHeader } from '@/components/app'
 import {
+	BaseListAddItemButton,
 	BaseListRealtimeListener,
 	BaseListShopping,
 	buildStoreFilterOptions,
 	resolveStoreFilter,
 } from '@/components/features/base-lists'
-import { AddItemSheet } from '@/components/features/list-items'
 import { ShareListDialog } from '@/components/features/sharing'
 import { Badge } from '@/components/ui/badge'
 
@@ -110,8 +110,8 @@ export default async function EditBaseListPage({
 								className={isOwner ? 'w-full' : 'col-span-2 w-full'}
 							/>
 						)}
-						<AddItemSheet
-							target={{ context: 'base-list', baseListId }}
+						<BaseListAddItemButton
+							baseListId={baseListId}
 							isLocked={isLocked}
 							size='default'
 							className={isOwner ? 'w-full' : 'col-span-2 w-full'}
