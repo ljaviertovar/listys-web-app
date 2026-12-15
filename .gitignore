@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -69,3 +69,5 @@ e2e/fixtures/*.png
 #design
 /docs/design/audit-findings/assets/**
 /public/docs/**
+# aws cdk
+/infra/cdk.out

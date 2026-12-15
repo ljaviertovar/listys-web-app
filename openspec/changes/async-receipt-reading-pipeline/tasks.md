@@ -4,13 +4,13 @@
 
 - [ ] 1.1 Build a golden set of 50–100 real, annotated receipts (1, 2 and 3 photos; dates at the top and at the bottom; mixed number formats) under a git-ignored fixtures folder and an evals script that reports per-field accuracy, `needs_review` rate and cost per receipt; verify by running it against the current synchronous path and recording the baseline in `docs/architecture/receipt-scanning-pipeline.md`.
 - [ ] 1.2 Write the ADRs (ticket as the unit of work, SQS + Lambda over Step Functions, presigned POST, Gemini → OpenAI, per-user quota + global budget) in `docs/architecture/adr/`; verify each one names its context, alternatives and consequences.
-- [ ] 1.3 Confirm the Supabase project region, the OpenAI model and the current Gemini and OpenAI prices, and update `supabase/functions/_shared/ocr-config.ts`; verify `assertOcrConfig()` still passes.
-- [ ] 1.4 Trim `supabase/functions/_shared/tests/ocr-config.test.ts` to the timeout-chain invariant with a `// Protects:` line (SQS must not redeliver live work) and drop the cases that only read config values; verify `pnpm test:ci` passes.
+- [ ] 1.3 Confirm the Supabase project region, the OpenAI model and the current Gemini and OpenAI prices, and update `workers/ocr/src/config.ts` (and `src/lib/config/ocr-pipeline.ts` if a shared value changes); verify `assertOcrConfig()` still passes.
+- [x] 1.4 Trim the OCR configuration test (`infra/lib/tests/ocr-settings.test.ts`) to the timeout-chain invariant with a `// Protects:` line (SQS must not redeliver live work) and drop the cases that only read config values; verify `pnpm test:ci` passes.
 
 ## 2. Workspace and infrastructure
 
-- [ ] 2.1 Add `packages: ['infra', 'workers/*']` to `pnpm-workspace.yaml` and scaffold `infra/` (AWS CDK, TypeScript) and `workers/ocr/` (Node.js 22, TypeScript); verify `pnpm install`, `pnpm typecheck` and `cdk synth` succeed.
-- [ ] 2.2 Define the stack: private S3 bucket (encryption, TLS only, Block Public Access, CORS for the app origin, lifecycle for abandoned uploads), SQS + DLQ, worker Lambda with a max-concurrency event source mapping, DLQ consumer, reconciler Lambda on EventBridge Scheduler, and read-only access for each Lambda to the SSM Parameter Store `SecureString` parameters under `/listys/{env}/ocr/` (created by hand, outside CDK), all sized from `ocr-config.ts`; verify `cdk synth` shows a visibility timeout of 6 × the worker timeout and `maxReceiveCount = 3`.
+- [x] 2.1 Add `packages: ['infra', 'workers/*']` to `pnpm-workspace.yaml` and scaffold `infra/` (AWS CDK, TypeScript) and `workers/ocr/` (Node.js 22, TypeScript); verify `pnpm install`, `pnpm typecheck` and `cdk synth` succeed.
+- [ ] 2.2 Define the stack: private S3 bucket (encryption, TLS only, Block Public Access, CORS for the app origin, lifecycle for abandoned uploads), SQS + DLQ, worker Lambda with a max-concurrency event source mapping, DLQ consumer, reconciler Lambda on EventBridge Scheduler, and read-only access for each Lambda to the SSM Parameter Store `SecureString` parameters under `/listys/{env}/ocr/` (created by hand, outside CDK), all sized from `infra/lib/ocr-settings.ts` and `workers/ocr/src/config.ts`; verify `cdk synth` shows a visibility timeout of 6 × the worker timeout and `maxReceiveCount = 3`.
 - [ ] 2.3 Add the GitHub Actions deployment workflow with OIDC and no long-lived keys: a push to `staging` runs `cdk deploy -c env=staging` with the `staging` role, and a merge into `main` runs `cdk deploy -c env=prod` with the `prod` role, each role trusting only its own GitHub environment (or branch, where the plan has no environments); verify that a push to `staging` deploys and its stack outputs (bucket, queue) exist in the staging account.
 - [ ] 2.4 Add the Vercel OIDC identity provider and one least-privilege role per environment (sign presigned POST on `tickets/*`, `HeadObject`/GET, delete under `tickets/`, `SendMessage` on the queue) as stack outputs, and set the Vercel variables (`AWS_REGION`, `AWS_ROLE_ARN`, bucket, queue URL) for Preview (staging) and Production (prod); verify that a Preview deployment signs a presigned POST and sends to the queue with no AWS access key stored in Vercel.
 - [ ] 2.5 Create the long-lived `staging` branch from `main` (flow: feature branch → `staging` → `main`), keep `main` as the Vercel production branch and assign a staging domain to the `staging` branch; verify that a push to `staging` produces a Preview deployment on that domain and does not change production.
@@ -50,7 +50,7 @@
 
 ## 7. Capture and upload UI
 
-- [ ] 7.1 Lower `MAX_IMAGES_PER_TICKET` to 3 by reading it from `ocr-config.ts`, and update its comment and `docs/reference/limits.md`; verify `pnpm verify:limits-reference` passes.
+- [ ] 7.1 Lower `MAX_IMAGES_PER_TICKET` to 3 by reading it from `ocr-pipeline.ts`, and update its comment and `docs/reference/limits.md`; verify `pnpm verify:limits-reference` passes.
 - [ ] 7.2 Show Full / Start / Middle / End labels on the selected photos with reordering by pointer and keyboard, and reject an identical photo already in the receipt; verify on a phone with Chrome DevTools.
 - [ ] 7.3 Move resizing (2000 px, JPEG 0.8), EXIF orientation and GPS stripping to a Web Worker, then upload directly to S3 per page with retry when a presigned URL expires, and call `uploads:complete`; verify in staging that no image bytes reach Next.js (network panel) and that an uploaded photo has no GPS metadata.
 - [ ] 7.4 Show "upload incomplete" receipts with a retry for the missing pages after the app is reopened; verify by cutting the network after the first of three photos.
@@ -74,8 +74,8 @@
 
 ## 11. Load test and retirement
 
-- [ ] 11.1 Run k6 in staging: a peak of 100 users/min with 1- and 3-photo receipts, a 30–60-minute sustained profile, and runs with a provider down, with 429s and with the budget exhausted; tune `workerMaxConcurrency` and the timeouts in `ocr-config.ts`; verify that the processing rate stays above the arrival rate and the queue drains within SLO.
-- [ ] 11.2 Remove the multipart path of `POST /api/v1/tickets`, the synchronous `requestTicketOcr`, the Edge Functions `process-ticket-ocr*` and the values that moved from `ocr-policy.ts`/`limits.ts` to `ocr-config.ts`, deleting tests that no longer pass the gate; verify `pnpm typecheck`, `pnpm lint` and `pnpm test:ci` pass.
+- [ ] 11.1 Run k6 in staging: a peak of 100 users/min with 1- and 3-photo receipts, a 30–60-minute sustained profile, and runs with a provider down, with 429s and with the budget exhausted; tune `workerMaxConcurrency` and the timeouts in `infra/lib/ocr-settings.ts` and `workers/ocr/src/config.ts`; verify that the processing rate stays above the arrival rate and the queue drains within SLO.
+- [ ] 11.2 Remove the multipart path of `POST /api/v1/tickets`, the synchronous `requestTicketOcr`, the Edge Functions `process-ticket-ocr*` and the values that moved from `ocr-policy.ts`/`limits.ts` to the pipeline configuration files, deleting tests that no longer pass the gate; verify `pnpm typecheck`, `pnpm lint` and `pnpm test:ci` pass.
 - [ ] 11.3 Update `docs/architecture/architecture.md`, `docs/reference/implementation-status.md` and `CHANGELOG.md` to describe the pipeline as implemented, and mark `docs/architecture/receipt-scanning-pipeline.md` as done; verify the links in `docs/README.md` resolve.
 
 ## Workflow follow-up

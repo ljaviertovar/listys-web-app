@@ -37,7 +37,7 @@ Además, es un proyecto demostrable de diseño de sistemas: colas, idempotencia,
 3. **Las imágenes nunca atraviesan Next.js.** El cliente sube directo a S3.
 4. **Persistir antes de confirmar.** Un mensaje de la cola solo se confirma (ACK) cuando el estado final está guardado.
 5. **Duplicar un evento nunca duplica un recibo.** El worker y la persistencia son idempotentes.
-6. **Una sola fuente de configuración:** `supabase/functions/_shared/ocr-config.ts`.
+6. **Cada valor de configuración se define una vez:** `src/lib/config/ocr-pipeline.ts` (reglas que comparten app y worker), `workers/ocr/src/config.ts` (lectura: timeouts, proveedores, reintentos y validación) y `infra/lib/ocr-settings.ts` (tamaños en AWS).
 
 **Fuera del MVP:** PDF, captura offline (IndexedDB), separar varios recibos de una misma foto, Bedrock y migrar las fotos existentes.
 
@@ -53,7 +53,7 @@ Además, es un proyecto demostrable de diseño de sistemas: colas, idempotencia,
 | Presupuesto | Cuota por usuario/día + tope global mensual (USD 10) | El riesgo real es el abuso de un solo usuario; el tope global es un kill-switch. |
 | Estado al cliente | Supabase Realtime sobre `tickets`, con polling como fallback | Ya está en el stack y evita hacer polling continuo. |
 | Fotos existentes | Se quedan en Supabase Storage; los tickets nuevos usan S3 (`image_storage`) | No hace falta migrar datos ni asumir ese riesgo. |
-| Código | `infra/` (CDK) y `workers/ocr/` (Lambda) en este repo, como paquetes del workspace de pnpm | Comparten `ocr-config.ts` y los esquemas sin publicar paquetes. |
+| Código | `infra/` (CDK) y `workers/ocr/` (Lambda) en este repo, como paquetes del workspace de pnpm | Comparten la configuración y los esquemas sin publicar paquetes. |
 | Región | La misma que el proyecto de Supabase | Menor latencia de Lambda a la base de datos. |
 | Entornos | Staging (rama `staging`) + prod (`main`), cada uno con su cuenta de AWS y su proyecto de Supabase; la infra se despliega con GitHub Actions + OIDC y la app en Vercel, que accede a AWS con Vercel OIDC | No hay claves de larga duración; la carga se prueba en staging sin tocar datos reales. |
 
@@ -316,15 +316,13 @@ flowchart TD
 
 ## 14. Configuración
 
-Todos los valores viven en [`supabase/functions/_shared/ocr-config.ts`](../../supabase/functions/_shared/ocr-config.ts) (sin dependencias, importable desde Next.js, Deno, la Lambda y CDK):
+Los valores están repartidos según quién los usa. Las importaciones van en un solo sentido (`infra` → `workers` → `src`):
 
-- `OCR_PAGES`, `OCR_IMAGE`, `OCR_UPLOAD`: páginas, roles y subida.
-- `OCR_TIMEOUTS`, `OCR_QUEUE`, `OCR_SLO`: cadena de tiempos. El visibility timeout es 6 × el timeout del worker.
-- `OCR_PROVIDERS`, `OCR_EXTRACTOR`: modelos, tokens, precios y versiones.
-- `OCR_RETRIES`, `OCR_CIRCUIT_BREAKER`, `OCR_CAPACITY`: reintentos, corte por proveedor y concurrencia.
-- `OCR_VALIDATION`, `OCR_BUDGET`, `OCR_RECONCILE`, `OCR_ROLLOUT`: validación, presupuesto, reconciliador y despliegue gradual.
+- [`src/lib/config/ocr-pipeline.ts`](../../src/lib/config/ocr-pipeline.ts): `OCR_PAGES`, `OCR_IMAGE`, `OCR_UPLOAD`, `OCR_BUDGET`, `OCR_ROLLOUT`.
+- [`workers/ocr/src/config.ts`](../../workers/ocr/src/config.ts): `OCR_TIMEOUTS`, `OCR_PROVIDERS`, `OCR_EXTRACTOR`, `OCR_RETRIES`, `OCR_CIRCUIT_BREAKER`, `OCR_PROCESSING`, `OCR_VALIDATION`.
+- [`infra/lib/ocr-settings.ts`](../../infra/lib/ocr-settings.ts): `OCR_QUEUE` (visibility timeout = 6 × el timeout del worker), `OCR_CAPACITY`, `OCR_RECONCILE`, `OCR_SLO`.
 
-`assertOcrConfig()` comprueba que la configuración sea coherente (por ejemplo, la cadena de timeouts) y se ejecuta en el arranque de cada runtime y en su test. CDK deriva de este archivo el timeout de la Lambda, el visibility timeout, `maxReceiveCount` y la concurrencia.
+`assertOcrConfig()` comprueba que la configuración sea coherente (por ejemplo, la cadena de timeouts) y lo ejecutan el stack de CDK y su test; el worker usará `assertOcrWorkerConfig()` al arrancar. CDK deriva de estos archivos el timeout de la Lambda, el visibility timeout, `maxReceiveCount` y la concurrencia.
 
 Pendiente de la fase 1: el camino síncrono todavía lee `ocr-policy.ts` y `limits.ts` (5 fotos).
 
@@ -394,14 +392,14 @@ Pasos manuales, una vez por ambiente. Los identificadores de cuenta y los ARN no
 5. Proveedor OIDC de Vercel; el rol de la app lo crea CDK.
 6. Variables en GitHub (`AWS_ROLE_ARN`, `AWS_REGION`) y en Vercel (Preview limitado a la rama `staging`, y Production).
 
-**Estado al 8 de diciembre de 2026 (staging, `us-east-1`):** hechos el bootstrap, los tres parámetros, el proveedor OIDC de GitHub, el rol de despliegue (limitado al environment y a la rama `staging`) el environment `staging` de GitHub y el proyecto de Supabase de staging con las migraciones aplicadas. Pendientes en ese proyecto la función de OCR, sus secretos y la key del worker en Parameter Store; también la rama `staging`. Sin verificar: el primer despliegue con ese rol, el proveedor de Vercel, las variables en GitHub y Vercel y la preparación de producción.
+**Estado al 8 de diciembre de 2026 (staging, `us-east-1`):** hechos el bootstrap, los tres parámetros, el proveedor OIDC de GitHub, el rol de despliegue (limitado al environment y a la rama `staging`) el environment `staging` de GitHub y el proyecto de Supabase de staging con las migraciones aplicadas, la función de OCR actual desplegada, sus secretos y la key del worker actualizada en Parameter Store. La rama `staging` se creó el 11 de diciembre y en Vercel se asignó el dominio de staging y se separaron las variables de Supabase por entorno (Production usa el proyecto actual; Preview y Development, el de staging). Al cambiarlas, usar una entrada por entorno: editar una compartida cambia también producción. Las URLs de Auth y el proveedor de Google de staging están configurados. El inicio de sesión y la lectura de un recibo con el camino actual se probaron a mano en staging. El proveedor OIDC de Vercel está registrado en la cuenta de staging. La infraestructura está escrita en `infra/` con Lambdas de relleno y sintetiza, pero todavía no se ha desplegado. Sin verificar: el primer despliegue con ese rol, el proveedor de Vercel, las variables en GitHub y Vercel y la preparación de producción.
 
 ## 17. Fases
 
 | Fase | Trabajo | Criterio de aceptación |
 |---|---|---|
 | 0 | Golden set (50–100 recibos reales anotados), script de evals, ADRs (unidad ticket, SQS frente a Step Functions, presigned POST, proveedores, presupuesto) y región confirmada | Precisión base por campo del camino actual medida |
-| 1 | Workspace pnpm (`infra/`, `workers/ocr/`); CDK con bucket, SQS, DLQ y Lambda en staging; migraciones aditivas; presigned POST + `uploads:complete`; worker con Gemini y `complete_ticket_extraction`; conectar `ocr-config.ts` (3 fotos); **guard de edición solo en `COMPLETED`** con tests de ruta (409) | Un ticket de punta a punta en staging detrás del flag; las imágenes no pasan por Next.js; escritura atómica |
+| 1 | Workspace pnpm (`infra/`, `workers/ocr/`); CDK con bucket, SQS, DLQ y Lambda en staging; migraciones aditivas; presigned POST + `uploads:complete`; worker con Gemini y `complete_ticket_extraction`; conectar `ocr-pipeline.ts` (3 fotos); **guard de edición solo en `COMPLETED`** con tests de ruta (409) | Un ticket de punta a punta en staging detrás del flag; las imágenes no pasan por Next.js; escritura atómica |
 | 2 | Claim con lease, idempotencia, reconciliador, partial batch, alarmas de DLQ y runbooks | Eventos duplicados no duplican resultados; un lease vencido se recupera; la DLQ alerta |
 | 3 | Router Gemini → OpenAI, circuit breaker, cuota por usuario, presupuesto global con reserva | Fallback probado con 429, 5xx y timeout; una prueba concurrente no excede el tope |
 | 4 | Cliente: jscanify, Web Worker, miniaturas ordenables, Realtime, estados y acciones de `NEEDS_REVIEW` | El usuario cierra la app y ve el resultado al volver; los controles se bloquean fuera de `COMPLETED` |

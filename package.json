@@ -11,9 +11,9 @@
 		"lint": "eslint",
 		"test": "vitest",
 		"test:ci": "vitest run",
-		"test:critical": "vitest run src/actions src/app/api src/lib src/stores src/utils",
+		"test:critical": "vitest run src/actions src/app/api src/lib src/stores src/utils infra/lib",
 		"check:native-props": "vitest run --config vitest.guards.config.ts",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "tsc --noEmit && pnpm --filter infra --filter ocr-worker typecheck",
 		"test:e2e:helpers": "vitest run --config vitest.e2e-helpers.config.ts",
 		"test:e2e": "playwright test",
 		"test:e2e:ui": "playwright test --ui",
@@ -59,6 +59,7 @@
 		"zustand": "^4.4.0"
 	},
 	"devDependencies": {
+		"esbuild": "^0.28.2",
 		"@playwright/test": "^1.58.2",
 		"@tailwindcss/postcss": "^4",
 		"@types/node": "^20",

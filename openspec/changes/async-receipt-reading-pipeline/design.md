@@ -16,7 +16,7 @@ Estado actual relevante:
   - `agreeOnPurchaseDate` (consenso de fecha).
 
   Estos módulos no tienen dependencias y los usan Next.js y Deno.
-- **Configuración.** `supabase/functions/_shared/ocr-config.ts` ya existe con todos los valores del pipeline, pero nada lo importa todavía.
+- **Configuración.** Repartida según quién la usa en `src/lib/config/ocr-pipeline.ts` (reglas que comparten app y worker), `workers/ocr/src/config.ts` (lectura: timeouts, proveedores, reintentos y validación) y `infra/lib/ocr-settings.ts` (tamaños en AWS); hoy la importa el stack de CDK.
 - **Change en curso.** `edit-receipt-purchase-date` modifica `receipt-review` (corrección de fecha, `purchase_date_by_user`). Este change solo **añade** requisitos a `receipt-review` y reutiliza esa marca.
 
 ## Goals / Non-Goals
@@ -114,9 +114,9 @@ La Lambda llama a las RPCs con supabase-js (REST/PostgREST) y un secreto de serv
 ### 11. Código compartido y empaquetado
 
 - `pnpm-workspace.yaml` gana `packages: ['infra', 'workers/*']`.
-- El worker importa `supabase/functions/_shared/*` con rutas relativas y se empaqueta con esbuild (`NodejsFunction` de CDK). Por eso esos módulos deben seguir sin dependencias, válidos para Deno y para Node.
+- El worker importa `supabase/functions/_shared/*` y `src/lib/config/ocr-pipeline.ts` con rutas relativas y se empaqueta con esbuild (`NodejsFunction` de CDK). Por eso esos módulos deben seguir sin dependencias, válidos para Deno y para Node.
 - La lógica de consolidación y validación vive en `_shared` (p. ej. `receipt-consolidation.ts`) para que la usen tanto el worker como el modo sombra.
-- **CDK deriva de `ocr-config.ts`** el timeout de la Lambda, el visibility timeout, `maxReceiveCount`, la concurrencia máxima del event source mapping y el schedule del reconciliador.
+- **CDK deriva de `infra/lib/ocr-settings.ts` y `workers/ocr/src/config.ts`** el timeout de la Lambda, el visibility timeout, `maxReceiveCount`, la concurrencia máxima del event source mapping y el schedule del reconciliador.
 
 ### 12. Fotos y orígenes
 
@@ -143,7 +143,7 @@ La Lambda llama a las RPCs con supabase-js (REST/PostgREST) y un secreto de serv
 
 - Presupuesto del change: 1 E2E/integración y 3 unitarios por capacidad.
 - No se testean copy, estados visuales, etiquetas Start, Middle y End ni lectura de configuración.
-- `supabase/functions/_shared/tests/ocr-config.test.ts`, creado antes de este change, se recorta al invariante de la cadena de timeouts (consecuencia 3: el visibility timeout tiene que superar al worker para que SQS no reentregue trabajo vivo). Se eliminan los casos que solo leen valores de configuración y se añade su línea `// Protects:`.
+- `infra/lib/tests/ocr-settings.test.ts`, creado antes de este change, se recorta al invariante de la cadena de timeouts (consecuencia 3: el visibility timeout tiene que superar al worker para que SQS no reentregue trabajo vivo). Se eliminan los casos que solo leen valores de configuración y se añade su línea `// Protects:`.
 
 ### 15. Secretos y acceso a AWS
 
@@ -183,7 +183,7 @@ Un solo repositorio y un solo código. Lo que separa los ambientes es la rama qu
 - Flujo: rama de trabajo → `staging` (probar) → `main` (publicar).
 - Staging usa **su propio proyecto de Supabase alojado**. Con una sola base de datos, el worker de staging escribiría sobre datos reales y las migraciones no se podrían probar antes.
 - Supabase local sigue siendo el entorno de desarrollo. No sirve como staging porque ni las Lambdas ni Vercel pueden llegar a él.
-- El modo y el porcentaje del rollout se pueden sobrescribir por ambiente con una variable de entorno (por defecto `off`). Si vivieran solo en `ocr-config.ts`, el merge llevaría a producción el modo probado en staging.
+- El modo y el porcentaje del rollout se pueden sobrescribir por ambiente con una variable de entorno (por defecto `off`). Si vivieran solo en `ocr-pipeline.ts`, el merge llevaría a producción el modo probado en staging.
 - Vercel y GitHub Actions despliegan al mismo tiempo y sin orden garantizado, así que cada cambio entre la app y las Lambdas debe ser compatible con la versión anterior.
 - Las migraciones se aplican a mano en producción antes del merge, tras revisar que no borran registros.
 - El despliegue automático a producción no pide aprobación: el control es el merge a `main`.

@@ -9,6 +9,7 @@ omitted from this document.
 
 ```text
 ├── .agents/                              # Project-installed skills and agent support files
+├── .github/workflows/                    # CI workflows; deploy-infra.yml deploys the AWS stack
 ├── AGENTS.md                             # Automated-contributor engineering policy
 ├── CHANGELOG.md                          # Notable application and documentation changes
 ├── docs/
@@ -34,6 +35,9 @@ omitted from this document.
 │   ├── git-commits.md                    # Commit conventions
 │   └── tooling-delegation.md             # Skill and tooling selection policy
 ├── e2e/                                  # Versioned Playwright specs; generated results/reports remain ignored
+├── infra/                                # AWS CDK app for the receipt pipeline (pnpm workspace package)
+│   ├── bin/                              # CDK entry point
+│   └── lib/                              # Stack and per-environment settings
 ├── openspec/                             # Specifications and planned changes
 │   ├── config.yaml                       # Local OpenSpec schema configuration
 │   ├── specs/                            # Durable capability specifications
@@ -79,7 +83,7 @@ omitted from this document.
 │   ├── lib/
 │   │   ├── api/                           # API client, HTTP helpers, endpoint clients, and API auth
 │   │   │   └── endpoints/
-│   │   ├── config/                        # Limits and OCR/provider configuration
+│   │   ├── config/                        # Limits, OCR/provider and pipeline configuration
 │   │   ├── server/
 │   │   │   └── services/                  # Reusable server-side domain operations
 │   │   ├── supabase/                      # Supabase clients by runtime
@@ -97,6 +101,8 @@ omitted from this document.
 │   ├── config.toml                       # Supabase local/project configuration
 │   ├── functions/                         # OCR Edge Functions
 │   └── migrations/                        # Version-controlled timestamped SQL migrations
+├── workers/
+│   └── ocr/src/handlers/                  # Lambda handlers (pnpm workspace package)
 ├── next.config.ts                         # Next.js configuration
 ├── tsconfig.json                          # TypeScript configuration
 ├── vitest.config.ts                       # Vitest configuration
@@ -178,6 +184,9 @@ compose a primitive to add domain behavior, but that behavior belongs outside `s
 
 ## Growth Rules
 
+- Keep AWS resources in `infra/` and Lambda code in `workers/<name>/`. Both are pnpm workspace packages. Code they
+  share with the app, such as `src/lib/config/ocr-pipeline.ts`, must be free of runtime-specific dependencies and is loaded through relative
+  paths. Imports go one way: `infra/` may read `workers/` and `src/`, `workers/` may read `src/`, and `src/` reads neither.
 - Add a new feature under `src/components/features/<domain>/` and pair it with domain types in `src/types/`, actions,
   validations, and services only as needed.
 - Keep base lists, shopping sessions, sharing, tickets, and OCR behavior in their existing domain modules;
