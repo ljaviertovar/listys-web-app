@@ -24,24 +24,35 @@ interface ReceiptPipelineStackProps extends StackProps {
 	environment: EnvironmentName
 }
 
+/**
+ * Define con AWS CDK la infraestructura de lectura asíncrona de recibos por entorno:
+ * fotos en S3, solicitudes en SQS, funciones Lambda y acceso de la app desde Vercel.
+ * Este stack configura los recursos y sus permisos; la lógica OCR vive en los handlers.
+ */
 export class ReceiptPipelineStack extends Stack {
+	/**
+	 * Valida la configuración OCR y declara los recursos, sus conexiones y las salidas
+	 * del despliegue. CDK convierte estas definiciones en una plantilla de CloudFormation.
+	 */
 	constructor(scope: Construct, id: string, props: ReceiptPipelineStackProps) {
 		super(scope, id, props)
 		assertOcrConfig()
 		const { environment } = props
 		const settings = ENVIRONMENTS[environment]
 
-		// Retained on stack deletion: the photos are user data.
+		// Conserva las fotos al eliminar el stack porque son datos del usuario.
 		const bucket = new s3.Bucket(this, 'Receipts', {
 			blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
 			encryption: s3.BucketEncryption.S3_MANAGED,
 			enforceSSL: true,
 			removalPolicy: RemovalPolicy.RETAIN,
 			cors: [{ allowedMethods: [s3.HttpMethods.POST], allowedOrigins: [...settings.appOrigins], allowedHeaders: ['*'] }],
-			// No expiry by age: S3 cannot tell an abandoned upload from a receipt, so the reconciler removes those.
+			// No caducan las fotos por edad: S3 no distingue una carga abandonada de un recibo válido.
+			// La limpieza de cargas abandonadas queda pendiente de implementar en el reconciliador.
 			lifecycleRules: [{ abortIncompleteMultipartUploadAfter: Duration.days(1) }],
 		})
 
+		// Aísla los mensajes que agotan sus intentos para poder tratar el fallo por separado.
 		const deadLetters = new sqs.Queue(this, 'ReadDeadLetters', {
 			encryption: sqs.QueueEncryption.SQS_MANAGED,
 			enforceSSL: true,
@@ -49,6 +60,7 @@ export class ReceiptPipelineStack extends Stack {
 			visibilityTimeout: Duration.seconds(DLQ_CONSUMER_TIMEOUT.toSeconds() * 6),
 		})
 
+		// Desacopla la subida de fotos del OCR y reintenta las solicitudes antes de enviarlas a la DLQ.
 		const queue = new sqs.Queue(this, 'ReadRequests', {
 			encryption: sqs.QueueEncryption.SQS_MANAGED,
 			enforceSSL: true,
@@ -56,6 +68,7 @@ export class ReceiptPipelineStack extends Stack {
 			deadLetterQueue: { queue: deadLetters, maxReceiveCount: OCR_QUEUE.maxReceiveCount },
 		})
 
+		// Procesa solicitudes de SQS con concurrencia limitada y acceso de lectura a las fotos.
 		const worker = this.handler('Worker', 'worker', environment, {
 			timeout: Duration.millis(OCR_TIMEOUTS.workerMs),
 			memorySize: 1024,
@@ -66,12 +79,14 @@ export class ReceiptPipelineStack extends Stack {
 		}))
 		bucket.grantRead(worker, PHOTO_KEYS)
 
+		// Conecta la DLQ a su consumidor; por ahora su handler falla para conservar los mensajes.
 		const deadLetterConsumer = this.handler('DeadLetterConsumer', 'dlq-consumer', environment, {
 			timeout: DLQ_CONSUMER_TIMEOUT,
 			memorySize: 256,
 		})
 		deadLetterConsumer.addEventSource(new SqsEventSource(deadLetters, { batchSize: 1 }))
 
+		// Prepara la revisión periódica y el reencolado de trabajos; el handler aún es un placeholder.
 		const reconciler = this.handler('Reconciler', 'reconciler', environment, {
 			timeout: RECONCILER_TIMEOUT,
 			memorySize: 256,
@@ -85,13 +100,19 @@ export class ReceiptPipelineStack extends Stack {
 
 		const appRole = this.vercelRole(environment, bucket, queue)
 
+		// Expone los identificadores que necesita la app para usar los recursos desplegados.
 		new CfnOutput(this, 'ReceiptsBucketName', { value: bucket.bucketName })
 		new CfnOutput(this, 'ReadQueueUrl', { value: queue.queueUrl })
 		new CfnOutput(this, 'AppRoleArn', { value: appRole.roleArn })
 		new CfnOutput(this, 'Region', { value: this.region })
 	}
 
-	/** A Lambda with its log group and read access to this environment's secrets, which are created by hand. */
+	/**
+	 * Crea una Lambda desde el archivo indicado en workers/ocr/src/handlers, con el tiempo
+	 * límite y la memoria recibidos. Centraliza el runtime, los logs y el prefijo de parámetros.
+	 * Solo permite leer parámetros SSM del entorno; esos parámetros se crean manualmente.
+	 * Devuelve la función para que el constructor conecte eventos y permisos específicos.
+	 */
 	private handler(
 		id: string,
 		file: string,
@@ -120,8 +141,10 @@ export class ReceiptPipelineStack extends Stack {
 	}
 
 	/**
-	 * The role the Next.js app assumes through Vercel's OIDC provider (registered by hand, once per account). Only this
-	 * project, in the Vercel environment that matches this stack, can assume it.
+	 * Crea y devuelve el rol que la app Next.js asume mediante OIDC de Vercel, cuyo proveedor
+	 * se registra manualmente una vez por cuenta. Restringe la confianza al equipo, proyecto
+	 * y entorno configurados, sin necesitar credenciales AWS permanentes en la app.
+	 * Permite subir, leer, borrar y listar fotos bajo tickets/, y enviar solicitudes a SQS.
 	 */
 	private vercelRole(environment: EnvironmentName, bucket: s3.IBucket, queue: sqs.IQueue): iam.Role {
 		const issuer = `oidc.vercel.com/${VERCEL.team}`

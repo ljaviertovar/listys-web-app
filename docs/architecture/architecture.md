@@ -22,7 +22,7 @@ OCR Edge Functions.
 - **File storage:** Supabase Storage for receipt images, protected by user-scoped paths and server-side authorization.
 - **Asynchronous processing:** Supabase Edge Functions for the OCR pipeline, with Gemini or OpenAI selected by configuration.
 - **Receipt pipeline on AWS (not live):** `infra/` defines S3, SQS, Lambda and a schedule with AWS CDK, and
-  `workers/ocr/` holds the handlers, still placeholders. Nothing is deployed and the app does not call it; see the
+  `workers/ocr/` holds the handlers, still placeholders. It is deployed to staging only and the app does not call it yet; see the
   [pipeline design](./receipt-scanning-pipeline.md).
 - **UI:** Tailwind CSS v4, shadcn/Radix-compatible primitives, React Hook Form, and Zod.
 - **Client-only state:** Zustand for active shopping-session state and other browser state; React providers are kept in
