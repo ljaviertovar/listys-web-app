@@ -1,0 +1,47 @@
+name: Deploy infrastructure
+
+on:
+  push:
+    branches: [staging, main]
+    paths:
+      - 'infra/**'
+      - 'workers/**'
+      - 'src/lib/config/ocr-pipeline.ts'
+      - 'supabase/functions/_shared/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-infra.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Lets the job exchange a GitHub token for temporary AWS credentials. No AWS access key is stored anywhere.
+  id-token: write
+
+concurrency:
+  group: deploy-infra-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Production stays off until its AWS account is ready and the ENABLE_PROD_DEPLOY repository variable is "true".
+    if: github.ref_name == 'staging' || (github.ref_name == 'main' && vars.ENABLE_PROD_DEPLOY == 'true')
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'prod' || 'staging' }}
+    env:
+      DEPLOY_ENV: ${{ github.ref_name == 'main' && 'prod' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter infra --filter ocr-worker typecheck
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: pnpm --filter infra run deploy -c env="$DEPLOY_ENV" --require-approval never

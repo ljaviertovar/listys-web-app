@@ -21,6 +21,9 @@ OCR Edge Functions.
   Prisma layer is not part of the current repository structure.
 - **File storage:** Supabase Storage for receipt images, protected by user-scoped paths and server-side authorization.
 - **Asynchronous processing:** Supabase Edge Functions for the OCR pipeline, with Gemini or OpenAI selected by configuration.
+- **Receipt pipeline on AWS (not live):** `infra/` defines S3, SQS, Lambda and a schedule with AWS CDK, and
+  `workers/ocr/` holds the handlers, still placeholders. It is deployed to staging only and the app does not call it yet; see the
+  [pipeline design](./receipt-scanning-pipeline.md).
 - **UI:** Tailwind CSS v4, shadcn/Radix-compatible primitives, React Hook Form, and Zod.
 - **Client-only state:** Zustand for active shopping-session state and other browser state; React providers are kept in
   `src/providers/`.
@@ -48,6 +51,7 @@ The application is organized around ownership boundaries rather than technical l
 | Server mutations and domain operations | `src/actions/` and `src/lib/server/services/` | Server Actions and API domain services currently have separate implementations; shared schemas/RPCs do not eliminate duplicated business logic. |
 | Public HTTP contract | `src/app/api/v1/` | Versioned REST resources and domain actions. Input parsing and shared error envelopes; explicit DTOs, pagination and complete response contracts remain gaps. |
 | Platform adapters | `src/lib/supabase/`, `src/lib/api/`, `src/lib/config/`, `src/lib/validations/` | Runtime-specific Supabase clients, HTTP helpers, limits/provider configuration, and Zod schemas. |
+| Cloud infrastructure | `infra/`, `workers/ocr/` | AWS resources and Lambda handlers of the receipt pipeline, deployed apart from the Next.js app. |
 | Client state and shared code | `src/stores/`, `src/providers/`, `src/hooks/`, `src/types/`, `src/utils/`, `src/data/` | Browser state, context providers, shared hooks, domain types, pure helpers, and static constants. |
 
 The detailed placement rules are intentionally maintained in one document. When a new top-level responsibility is
@@ -153,7 +157,7 @@ src/
 ├── hooks/                   # Shared hooks promoted from a domain module
 ├── lib/
 │   ├── api/                 # HTTP client, endpoint clients, auth, and helpers
-│   ├── config/              # Business limits and OCR/provider configuration
+│   ├── config/              # Business limits, OCR/provider and pipeline configuration
 │   ├── server/services/     # Reusable server-side domain operations
 │   ├── supabase/            # Client, server, middleware, and admin adapters
 │   └── validations/         # Shared Zod and API schemas
@@ -168,6 +172,9 @@ supabase/
 ├── config.toml              # Local/project configuration
 ├── functions/               # OCR Edge Functions
 └── migrations/              # Version-controlled SQL schema, RLS, and data-integrity changes
+
+infra/                        # AWS CDK app (receipt pipeline)
+workers/ocr/                  # Lambda handlers of the receipt pipeline
 
 e2e/                          # Versioned Playwright specs and fixtures
 ```
