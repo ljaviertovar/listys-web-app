@@ -37,7 +37,7 @@ omitted from this document.
 ├── e2e/                                  # Versioned Playwright specs; generated results/reports remain ignored
 ├── infra/                                # AWS CDK app for the receipt pipeline (pnpm workspace package)
 │   ├── bin/                              # CDK entry point
-│   └── lib/                              # Stack and per-environment settings
+│   └── lib/                              # Stack, alarms and per-environment settings
 ├── openspec/                             # Specifications and planned changes
 │   ├── config.yaml                       # Local OpenSpec schema configuration
 │   ├── specs/                            # Durable capability specifications
