@@ -29,6 +29,8 @@ jobs:
     environment: ${{ github.ref_name == 'main' && 'prod' || 'staging' }}
     env:
       DEPLOY_ENV: ${{ github.ref_name == 'main' && 'prod' || 'staging' }}
+      # Secret del environment: así el correo no aparece en el repositorio público ni en los logs.
+      ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

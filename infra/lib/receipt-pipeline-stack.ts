@@ -14,14 +14,18 @@ import type { Construct } from 'constructs'
 import { OCR_TIMEOUTS } from '../../workers/ocr/src/config'
 import { ENVIRONMENTS, VERCEL, type EnvironmentName } from './environments'
 import { assertOcrConfig, OCR_CAPACITY, OCR_QUEUE, OCR_RECONCILE } from './ocr-settings'
+import { ReceiptPipelineAlarms } from './receipt-pipeline-alarms'
 
 const REPOSITORY_ROOT = path.join(__dirname, '../..')
 const PHOTO_KEYS = 'tickets/*'
 const DLQ_CONSUMER_TIMEOUT = Duration.seconds(30)
 const RECONCILER_TIMEOUT = Duration.minutes(1)
+const SCHEDULER_MAX_EVENT_AGE = Duration.minutes(1)
 
 interface ReceiptPipelineStackProps extends StackProps {
 	environment: EnvironmentName
+	/** Correo que recibe las alertas; se pasa al desplegar para no escribirlo en el repositorio público. */
+	alertEmail?: string
 }
 
 /**
@@ -76,6 +80,8 @@ export class ReceiptPipelineStack extends Stack {
 		worker.addEventSource(new SqsEventSource(queue, {
 			batchSize: OCR_CAPACITY.workerBatchSize,
 			maxConcurrency: OCR_CAPACITY.workerMaxConcurrency,
+			// Permite al worker confirmar solo los mensajes que sí procesó cuando un lote falla en parte.
+			reportBatchItemFailures: true,
 		}))
 		bucket.grantRead(worker, PHOTO_KEYS)
 
@@ -95,7 +101,17 @@ export class ReceiptPipelineStack extends Stack {
 		reconciler.addEnvironment('QUEUE_URL', queue.queueUrl)
 		new scheduler.Schedule(this, 'ReconcileSchedule', {
 			schedule: scheduler.ScheduleExpression.rate(Duration.millis(OCR_RECONCILE.scheduleEveryMs)),
-			target: new LambdaInvoke(reconciler),
+			// Sin reintentos propios: la siguiente ejecución llega en 5 minutos y por defecto Scheduler
+			// reintentaría hasta 185 veces durante 24 horas, acumulando ejecuciones del reconciliador.
+			target: new LambdaInvoke(reconciler, { retryAttempts: 0, maxEventAge: SCHEDULER_MAX_EVENT_AGE }),
+		})
+
+		new ReceiptPipelineAlarms(this, 'Alarms', {
+			queue,
+			worker,
+			deadLetterConsumer,
+			reconciler,
+			alertEmail: props.alertEmail,
 		})
 
 		const appRole = this.vercelRole(environment, bucket, queue)
@@ -127,6 +143,8 @@ export class ReceiptPipelineStack extends Stack {
 			depsLockFilePath: path.join(REPOSITORY_ROOT, 'pnpm-lock.yaml'),
 			runtime: lambda.Runtime.NODEJS_22_X,
 			architecture: lambda.Architecture.ARM_64,
+			// Traza cada invocación y sus llamadas a S3 y SSM para ver dónde se va el tiempo.
+			tracing: lambda.Tracing.ACTIVE,
 			environment: { PARAMETER_PREFIX: parameterPrefix },
 			logGroup: new logs.LogGroup(this, `${id}Logs`, {
 				retention: logs.RetentionDays.ONE_MONTH,
