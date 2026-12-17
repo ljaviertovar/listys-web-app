@@ -4,7 +4,10 @@
  * It sends the photos to Google and OpenAI with the keys in `.env.local` and costs a few cents per run.
  *
  *   node --experimental-strip-types --no-warnings workers/ocr/evals/compare-models.ts \
- *     --models gemini:gemini-3.8-flash,openai:gpt-5.4-mini [--runs 1] [--out <file.json>]
+ *     --models gemini:gemini-3.8-flash,openai:gpt-5.4-mini [--runs 1] [--out <file.json>] [--split]
+ *
+ * `--split` reads the one receipt photographed in three overlapping pieces (`e2e/data-test/test-receipt-splits/`) as
+ * a whole receipt: in order, in reverse order and with the middle photo missing.
  *
  * The photos live in `e2e/data-test/` (ignored by git). Keys are read from the environment and never printed.
  */
@@ -184,12 +187,98 @@ async function readOne(call: (model: string, prompt: string, image: string) => P
 	}
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// One receipt photographed in three pieces
+
+const SPLIT_DIR = resolve(ROOT, 'e2e/data-test/test-receipt-splits')
+// Printed on the receipt itself: a Walmart in Hamilton, 29 Nov 2026 ("11/29/26"), total 349.49.
+const SPLIT_EXPECTED = { storeName: 'walmart', purchaseDate: '2026-11-29', total: 349.49, currency: 'CAD' }
+// Rows printed at the end of one photo and again at the start of the next: they must appear once.
+const BORDER_ROWS = ['cheese', 'limes', 'book complet', 'bp mxd bry']
+// Rows bought twice inside one photo: both must stay.
+const REPEATED_ROWS: [string, number][] = [['gv dist 4l', 2], ['seal cho 750', 2]]
+const ROLES_BY_COUNT: Record<number, ('start' | 'middle' | 'end')[]> = { 2: ['start', 'end'], 3: ['start', 'middle', 'end'] }
+
+const SPLIT_SCENARIOS = [
+	{ name: 'in order', photos: [1, 2, 3], expect: 'completed' },
+	{ name: 'reversed', photos: [3, 2, 1], expect: 'needs_review:page_order' },
+	{ name: 'middle missing', photos: [1, 3], expect: 'needs_review:missing_lines' },
+]
+
+async function runSplit(provider: string, model: string, runs: number, price: (typeof PRICES)[string] | undefined) {
+	const call = provider === 'gemini' ? callGemini : callOpenAI
+	const today = new Date().toISOString().slice(0, 10)
+	const rows: Record<string, unknown>[] = []
+
+	for (let run = 0; run < runs; run++) {
+		for (const scenario of SPLIT_SCENARIOS) {
+			const roles = ROLES_BY_COUNT[scenario.photos.length]
+			let cost = 0
+			let latencyMs = 0
+			try {
+				const pages: PageReading[] = []
+				let extraKeys = 0
+				for (const [position, photo] of scenario.photos.entries()) {
+					const image = readFileSync(resolve(SPLIT_DIR, `test-receipt-photo-${photo}.jpg`)).toString('base64')
+					const answer = await call(model, receiptPagePrompt(roles[position], { countryCode: 'CA', today }), image)
+					const raw = JSON.parse(answer.text.replace(/^```(?:json)?\s*|\s*```$/g, '')) as Record<string, unknown>
+					extraKeys += Object.keys(raw).filter(key => !ALLOWED_KEYS.has(key)).length
+					pages.push(toPageReading(raw))
+					cost += price ? (answer.inputTokens * price.input + answer.outputTokens * price.output) / 1_000_000 : 0
+					latencyMs += answer.latencyMs
+				}
+
+				const result = consolidateReceipt(pages, { ...VALIDATION, now: new Date(), expectedCurrency: 'CAD' })
+				const status = result.status === 'completed' ? 'completed' : result.status === 'needs_review' ? `needs_review:${result.reviewReason}` : `failed:${result.failure}`
+				const items = result.status === 'failed' ? [] : result.items
+				const count = (name: string) => items.filter(item => item.name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().startsWith(name)).length
+				const read = result.status !== 'failed'
+				const checks: Record<string, boolean> = {
+					status: status === scenario.expect,
+					store: read && (result.storeName ?? '').toLowerCase().includes(SPLIT_EXPECTED.storeName),
+					date: read && result.purchaseDate === SPLIT_EXPECTED.purchaseDate,
+					total: read && (scenario.photos.length < 3 || result.total === SPLIT_EXPECTED.total),
+					currency: read && result.currency === SPLIT_EXPECTED.currency,
+					clean: extraKeys === 0 && !items.some(item => /\d{6,}/.test(item.name)),
+				}
+				// Only the full set in order can show that borders are merged once and that real repeats survive.
+				if (scenario.name === 'in order') {
+					checks.borders = BORDER_ROWS.every(name => count(name) === 1)
+					checks.repeats = REPEATED_ROWS.every(([name, times]) => count(name) === times)
+				}
+				rows.push({ run, scenario: scenario.name, status, items: items.length, checks, cost, latencyMs })
+			} catch (error) {
+				rows.push({ run, scenario: scenario.name, error: error instanceof Error ? error.message.replace(/\s+/g, ' ').slice(0, 120) : String(error) })
+			}
+		}
+	}
+	return rows
+}
+
 async function main(): Promise<void> {
 	process.loadEnvFile(resolve(ROOT, '.env.local'))
 	const candidates = arg('models', '').split(',').filter(Boolean).map(entry => entry.split(':') as [string, string])
 	if (candidates.length === 0) throw new Error('Pass --models provider:model,provider:model')
 	const runs = Number(arg('runs', '1'))
 	const out = arg('out', '')
+
+	if (process.argv.includes('--split')) {
+		const all: unknown[] = []
+		for (const [provider, model] of candidates) {
+			const rows = await runSplit(provider, model, runs, PRICES[model])
+			all.push({ provider, model, rows })
+			console.log(`\n${provider}:${model}  (split receipt)`)
+			for (const row of rows) {
+				if ('error' in row) console.log(`  run ${String(row.run)} ${String(row.scenario)}: ERROR ${String(row.error)}`)
+				else {
+					const failed = Object.entries(row.checks as Record<string, boolean>).filter(([, passed]) => !passed).map(([name]) => name)
+					console.log(`  run ${String(row.run)} ${String(row.scenario).padEnd(15)} ${String(row.status).padEnd(28)} items ${String(row.items).padStart(3)}  ${Math.round(Number(row.latencyMs) / 1000)} s  $${Number(row.cost).toFixed(3)}  failed: ${failed.join(',') || '-'}`)
+				}
+			}
+		}
+		if (out) writeFileSync(out, JSON.stringify(all, null, 2))
+		return
+	}
 	const expected = (JSON.parse(readFileSync(resolve(import.meta.dirname, 'expected-receipts.json'), 'utf8')) as { receipts: Expected[] }).receipts
 	const prompt = receiptPagePrompt('full', { countryCode: 'CA', today: new Date().toISOString().slice(0, 10) })
 	const photos = new Map(expected.map(receipt => [receipt.photo, readFileSync(resolve(PHOTOS_DIR, receipt.photo)).toString('base64')]))

@@ -18,7 +18,7 @@ calls the providers' REST APIs with the keys in `.env.local`, one request at a t
 estimated cost.
 
 ```powershell
-node --experimental-strip-types --no-warnings workers/ocr/evals/compare-models.ts --models gemini:gemini-3.5-flash-lite,openai:gpt-5.4-mini --runs 2
+node --experimental-strip-types --no-warnings workers/ocr/evals/compare-models.ts --models gemini:gemini-4-hydrogen,gemini:gemini-3.8-flash --runs 2
 ```
 
 It sends the photos to Google and OpenAI. Treat one run as a sample: a busy provider answers 503 or times out, and those

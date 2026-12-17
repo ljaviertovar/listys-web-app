@@ -31,7 +31,7 @@ Para sostener picos de 100 personas por minuto sin perder recibos, sin duplicarl
   Después valida la coherencia (la suma de líneas frente al total, la moneda y la fecha) y guarda todo en una sola transacción.
 - **Estados nuevos del recibo:** subida incompleta, en cola, en espera de cupo y necesita revisión, además de leyendo, leído y fallido. La pantalla se actualiza sola (Realtime) y la persona puede cerrar la app.
 - **Lectura 100 % automática.** Nunca se cargan productos a mano. "Necesita revisión" pide una acción que vuelve a leer: reordenar, añadir o reemplazar una foto, o volver a leer.
-- **Modelos.** Una cadena de modelos Gemini vía AI SDK: Hydrogen es el primario y 3.5 Flash-Lite, 3.8 Flash, 3.5 Flash y 3.1 Flash-Lite son los respaldos, en ese orden. OpenAI queda fuera de esta iteración. Hay un intento por modelo, circuit breaker y 3 reintentos automáticos de la cola. Después, la persona puede reintentar a mano hasta 3 veces.
+- **Modelos.** Una cadena de modelos Gemini vía AI SDK: Hydrogen es el primario y 3.8 Flash y 3.5 Flash son los respaldos, en ese orden. OpenAI queda fuera de esta iteración. Hay un intento por modelo, circuit breaker y 3 reintentos automáticos de la cola. Después, la persona puede reintentar a mano hasta 3 veces.
 - **Presupuesto de IA.** Hay una cuota por persona y día y un tope global mensual con reserva atómica antes de cada llamada. Al agotarse, el recibo queda en espera y se lee solo cuando vuelve a haber cupo.
 - **Detecciones automáticas:**
   - las fotos que no son un recibo, o que contienen varios recibos, fallan con su motivo y sin gastar reintentos;

@@ -11,5 +11,10 @@
     "@types/aws-lambda": "^8.10.165",
     "@types/node": "^22",
     "typescript": "^5"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^4.0.141",
+    "ai": "^7.1.7",
+    "zod": "^4.6.7"
   }
 }

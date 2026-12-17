@@ -85,7 +85,7 @@ La Lambda llama a las RPCs con supabase-js (REST/PostgREST) y un secreto de serv
 
 ### 7. Reintentos y fallback
 
-- Los modelos se piden en cadena (`OCR_MODELS`): `gemini-4-hydrogen`, `gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-3.5-flash` y `gemini-3.1-flash-lite`. Un intento por modelo y página, con el `attemptMs` de cada uno.
+- Los modelos se piden en cadena (`OCR_MODELS`): `gemini-4-hydrogen`, `gemini-3.8-flash` y `gemini-3.5-flash`. Los Flash-Lite se descartaron: leen mal las fechas con el año al final (3.5) o devuelven JSON roto (3.1). Un intento por modelo y página, con el `attemptMs` de cada uno.
 - El router pasa al siguiente modelo solo por timeout, 429, 5xx o salida inválida (`OCR_RETRIES.fallbackOn`), y se detiene al agotar `pageBudgetMs`. Nunca hay fallback por un archivo inválido o por credenciales.
 - Un 503 o un 429 responden en cerca de un segundo y dejan pasar a los siguientes modelos; tras un timeout el presupuesto de la página casi nunca alcanza, y SQS reintenta el recibo.
 - OpenAI queda fuera de esta iteración: su clave no tiene créditos y `gpt-4.1-mini` se retira el 14/01/2027. Todos los modelos son de Google, así que una caída total de Google no tiene segundo proveedor.
@@ -99,7 +99,7 @@ La Lambda llama a las RPCs con supabase-js (REST/PostgREST) y un secreto de serv
 ### 8. Cuota y presupuesto en Postgres
 
 - `consume_ocr_user_quota` se ejecuta al reclamar el recibo, no al crearlo. Así, un recibo sin cupo queda `paused_budget` y se lee al día siguiente sin que la persona haga nada.
-- `reserve_ocr_budget(worst_case)` bloquea la fila del periodo (`SELECT … FOR UPDATE`) y rechaza si `actual + reserved + worst_case > limit`. El peor coste sale de `worstCasePageCostUsd` × páginas × modelos que podrían llamarse en el presupuesto de la página (el primario y su primer respaldo, no los cinco).
+- `reserve_ocr_budget(worst_case)` bloquea la fila del periodo (`SELECT … FOR UPDATE`) y rechaza si `actual + reserved + worst_case > limit`. El peor coste sale de `worstCasePageCostUsd` × páginas × modelos que podrían llamarse en el presupuesto de la página (el primario y su primer respaldo, no los tres).
 - `settle_ocr_budget` concilia con los tokens reales de `extraction_attempts`.
 
 ### 9. Estados
@@ -199,7 +199,7 @@ Un solo repositorio y un solo código. Lo que separa los ambientes es la rama qu
 - [Circuit breaker por instancia, no global] → Aceptado con concurrencia baja; se revisa si la tasa de fallback lo pide.
 - [Dos orígenes de fotos durante un tiempo] → Se resuelve con `image_storage`; no hay migración de datos.
 - [jscanify y OpenCV.js pesan varios MB] → Carga diferida; si no se detectan bordes, se usa la foto original reducida.
-- [Coste de cinco modelos con precios distintos] → Presupuesto con reserva sobre el peor caso; precios en la configuración y verificados antes de prod. Los Gemini 3.x Flash y Hydrogen usan la tarifa estándar (1,50 / 7,50 USD por millón de tokens), no la promocional que vence el 31/12/2026.
+- [Coste de tres modelos con precios distintos] → Presupuesto con reserva sobre el peor caso; precios en la configuración y verificados antes de prod. Los Gemini 3.x Flash y Hydrogen usan la tarifa estándar (1,50 / 7,50 USD por millón de tokens), no la promocional que vence el 31/12/2026.
 - [Todos los modelos son del mismo proveedor] → Un fallo general de Google deja los recibos en reintento de SQS y luego en la DLQ; se acepta en esta iteración.
 - [Change `edit-receipt-purchase-date` todavía sin archivar] → Este change solo añade requisitos a `receipt-review`; se archiva después de aquel, o se rebasa el delta si cambia.
 - [Prompt injection en el texto del recibo] → Salida validada con Zod y sin tools.

@@ -24,14 +24,16 @@ export const OCR_TIMEOUTS = {
  * before it times out, is rate limited, fails on the server or returns invalid output. Prices are USD per million tokens
  * and feed the budget guard: check them against Google's pricing page before production.
  *
- * The order comes from reading the three test receipts with each model (`workers/ocr/evals/compare-models.ts`):
- * - Hydrogen read every field right, including `YY/MM/DD` dates the others misread, in about 9 s with low thinking.
- * - 3.5 Flash-Lite is the fast, cheap fallback (4–7 s, valid JSON) but misreads `YY/MM/DD` dates; the consolidation
- *   marks those dates for confirmation.
- * - 3.8 Flash and 3.5 Flash read well but took 25–55 s and often answered 503, so they come after the fast ones.
- * - 3.1 Flash-Lite is last: it broke the JSON of long receipts in 3 of 5 answers.
- * A 503 or 429 answers in about a second, so the slow tail still gets its turn inside the page budget when the first
- * models fail fast; after a timeout it usually does not, and SQS retries the receipt.
+ * The order comes from reading the three test receipts with each model (`workers/ocr/evals/compare-models.ts`, 3 reads
+ * per receipt, no provider errors):
+ * - Hydrogen read every field right, including `YY/MM/DD` dates the others misread, in about 10 s with low thinking.
+ * - 3.8 Flash is next: valid JSON every time and the next most exact, about 7 s, half Hydrogen's cost. It misreads
+ *   the Metro date (10/11/2026 as day/month), a wrong date inside the last year that the consolidation cannot flag.
+ * - 3.5 Flash is last: it misread two Metro dates and put barcode-like digits in a product name twice.
+ * The Flash-Lite models are not in the chain: they misread `YY/MM/DD` dates every time (2011, 2012) and 3.1 returned
+ * broken JSON on two of the three receipts.
+ * A 503 or 429 answers in about a second, so the later models still get their turn inside the page budget when the
+ * first fail fast; after a timeout it usually does not, and SQS retries the receipt.
  */
 export const OCR_MODELS = [
 	{
@@ -45,18 +47,6 @@ export const OCR_MODELS = [
 		estimatedInputTokensPerPage: 3_000,
 		priceUsdPerMTokIn: 1.5,
 		priceUsdPerMTokOut: 7.5,
-	},
-	{
-		provider: 'gemini',
-		model: 'gemini-3.5-flash-lite',
-		enabled: true,
-		attemptMs: 15 * SECOND,
-		thinkingLevel: 'low',
-		temperature: 0,
-		maxOutputTokens: 4_000,
-		estimatedInputTokensPerPage: 3_000,
-		priceUsdPerMTokIn: 0.3,
-		priceUsdPerMTokOut: 2.5,
 	},
 	{
 		provider: 'gemini',
@@ -83,18 +73,6 @@ export const OCR_MODELS = [
 		// Not on Google's pricing page; assumed equal to the other 3.x Flash models until it is confirmed.
 		priceUsdPerMTokIn: 1.5,
 		priceUsdPerMTokOut: 7.5,
-	},
-	{
-		provider: 'gemini',
-		model: 'gemini-3.1-flash-lite',
-		enabled: true,
-		attemptMs: 15 * SECOND,
-		thinkingLevel: 'low',
-		temperature: 0,
-		maxOutputTokens: 4_000,
-		estimatedInputTokensPerPage: 3_000,
-		priceUsdPerMTokIn: 0.25,
-		priceUsdPerMTokOut: 1.5,
 	},
 ] as const satisfies readonly {
 	provider: OcrProviderName
