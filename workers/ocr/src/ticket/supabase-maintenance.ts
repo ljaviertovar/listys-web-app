@@ -65,7 +65,24 @@ export function createSupabaseMaintenance(connection: SupabaseConnection): Maint
 			return (await patch(`/rest/v1/tickets?id=eq.${ticketId}&${PIPELINE}&ocr_status=eq.paused_budget&select=id`, { ocr_status: 'queued' }, 'resume receipt')) > 0
 		},
 
-		failAbandonedUploads: (olderThan, message) =>
-			patch(`/rest/v1/tickets?${PIPELINE}&ocr_status=eq.pending_upload&created_at=lt.${olderThan.toISOString()}&select=id`, failed(message, new Date()), 'abandoned uploads'),
+		async findAbandonedUploads(olderThan, limit) {
+			const rows = await request<{ id: string; ticket_pages: { storage_key: string }[] }[]>(
+				`/rest/v1/tickets?${PIPELINE}&ocr_status=eq.pending_upload&created_at=lt.${olderThan.toISOString()}&select=id,ticket_pages(storage_key)&order=created_at.asc&limit=${limit}`,
+				{ method: 'GET' },
+				'abandoned uploads',
+			)
+			return rows.map(row => ({ ticketId: row.id, storageKeys: row.ticket_pages.map(page => page.storage_key) }))
+		},
+
+		async deleteAbandonedReceipt(ticketId) {
+			if (!UUID.test(ticketId)) throw new Error('Invalid ticket id')
+			// Both filters repeat the ones that found it: a receipt completed in the meantime is no longer pending and stays.
+			const rows = await request<unknown[]>(
+				`/rest/v1/tickets?id=eq.${ticketId}&${PIPELINE}&ocr_status=eq.pending_upload&select=id`,
+				{ method: 'DELETE', prefer: RETURN_ROWS },
+				'delete abandoned receipt',
+			)
+			return rows.length > 0
+		},
 	}
 }

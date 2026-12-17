@@ -52,8 +52,7 @@ export class ReceiptPipelineStack extends Stack {
 			removalPolicy: RemovalPolicy.RETAIN,
 			cors: [{ allowedMethods: [s3.HttpMethods.POST], allowedOrigins: [...settings.appOrigins], allowedHeaders: ['*'] }],
 			// No caducan las fotos por edad: S3 no distingue una carga abandonada de un recibo válido.
-			// El reconciliador marca como fallidos los recibos con carga abandonada, pero no borra sus fotos: falta
-			// concederle s3:DeleteObject sobre tickets/* y decidir cuándo se pueden borrar.
+			// El reconciliador borra las fotos de los recibos con subida abandonada 7 días (OCR_UPLOAD.abandonAfterMs).
 			lifecycleRules: [{ abortIncompleteMultipartUploadAfter: Duration.days(1) }],
 		})
 
@@ -101,6 +100,9 @@ export class ReceiptPipelineStack extends Stack {
 			memorySize: 256,
 		})
 		queue.grantSendMessages(reconciler)
+		// Solo borra fotos bajo tickets/; no necesita leerlas ni listarlas.
+		bucket.grantDelete(reconciler, PHOTO_KEYS)
+		reconciler.addEnvironment('RECEIPTS_BUCKET', bucket.bucketName)
 		reconciler.addEnvironment('QUEUE_URL', queue.queueUrl)
 		new scheduler.Schedule(this, 'ReconcileSchedule', {
 			schedule: scheduler.ScheduleExpression.rate(Duration.millis(OCR_RECONCILE.scheduleEveryMs)),

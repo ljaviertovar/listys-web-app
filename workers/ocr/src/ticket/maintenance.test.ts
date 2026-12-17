@@ -1,7 +1,7 @@
-// Protects: a receipt that exhausted its retries is closed and its reserved budget released, a stuck receipt is sent to the worker again, and paused receipts return only while the month's budget has room for them.
+// Protects: a receipt that exhausted its retries is closed and its reserved budget released, a stuck receipt is sent to the worker again, paused receipts return only while the month's budget has room, and an abandoned upload loses its photos before its receipt, never the other way round.
 import { describe, expect, it, vi } from 'vitest'
 
-import { DEAD_LETTER_MESSAGE, failDeadLetteredReceipt, reconcileReceipts, type MaintenanceDatabase, type ReadQueue } from './maintenance.ts'
+import { DEAD_LETTER_MESSAGE, failDeadLetteredReceipt, reconcileReceipts, type MaintenanceDatabase, type PhotoDeleter, type ReadQueue } from './maintenance.ts'
 import { createSupabaseMaintenance } from './supabase-maintenance.ts'
 import { worstCaseTicketUsd } from './process-ticket.ts'
 
@@ -17,12 +17,14 @@ function fakeDatabase(overrides: Partial<MaintenanceDatabase> = {}) {
 		findPaused: vi.fn(async () => [] as string[]),
 		budgetRoomUsd: vi.fn(async () => 10),
 		resume: vi.fn(async () => true),
-		failAbandonedUploads: vi.fn(async () => 0),
+		findAbandonedUploads: vi.fn(async () => [] as { ticketId: string; storageKeys: string[] }[]),
+		deleteAbandonedReceipt: vi.fn(async () => true),
 		...overrides,
 	} satisfies MaintenanceDatabase
 	const sent: string[] = []
 	const queue: ReadQueue = { send: vi.fn(async (id: string) => void sent.push(id)) }
-	return { database, queue, sent }
+	const photos: PhotoDeleter = { deleteAll: vi.fn(async () => undefined) }
+	return { database, queue, sent, photos }
 }
 
 describe('failDeadLetteredReceipt', () => {
@@ -44,13 +46,13 @@ describe('failDeadLetteredReceipt', () => {
 
 describe('reconcileReceipts', () => {
 	it('sends stuck receipts to the worker again and keeps going when one send fails', async () => {
-		const { database, queue, sent } = fakeDatabase({ findStuck: vi.fn(async () => ['a', 'b', 'c']) })
+		const { database, queue, sent, photos } = fakeDatabase({ findStuck: vi.fn(async () => ['a', 'b', 'c']) })
 		queue.send = vi.fn(async (id: string) => {
 			if (id === 'b') throw new Error('SQS down')
 			sent.push(id)
 		})
 
-		const summary = await reconcileReceipts({ database, queue, now: () => NOW })
+		const summary = await reconcileReceipts({ database, queue, photos, now: () => NOW })
 
 		expect(sent).toEqual(['a', 'c'])
 		expect(summary).toMatchObject({ requeuedStuck: 2, sendFailures: 1 })
@@ -58,12 +60,12 @@ describe('reconcileReceipts', () => {
 
 	it('resumes paused receipts only as many as the remaining budget can hold', async () => {
 		const perReceipt = worstCaseTicketUsd(3)
-		const { database, queue, sent } = fakeDatabase({
+		const { database, queue, sent, photos } = fakeDatabase({
 			budgetRoomUsd: vi.fn(async () => perReceipt * 2.5),
 			findPaused: vi.fn(async (limit: number) => ['p1', 'p2', 'p3'].slice(0, limit)),
 		})
 
-		const summary = await reconcileReceipts({ database, queue, now: () => NOW })
+		const summary = await reconcileReceipts({ database, queue, photos, now: () => NOW })
 
 		expect(database.findPaused).toHaveBeenCalledWith(2)
 		expect(sent).toEqual(['p1', 'p2'])
@@ -71,12 +73,52 @@ describe('reconcileReceipts', () => {
 	})
 
 	it('does not touch paused receipts when the budget is spent', async () => {
-		const { database, queue } = fakeDatabase({ budgetRoomUsd: vi.fn(async () => 0) })
+		const { database, queue, photos } = fakeDatabase({ budgetRoomUsd: vi.fn(async () => 0) })
 
-		await reconcileReceipts({ database, queue, now: () => NOW })
+		await reconcileReceipts({ database, queue, photos, now: () => NOW })
 
 		expect(database.findPaused).not.toHaveBeenCalled()
 		expect(database.resume).not.toHaveBeenCalled()
+	})
+})
+
+describe('abandoned uploads', () => {
+	it('deletes the photos before the receipt and only asks for uploads older than 7 days', async () => {
+		const order: string[] = []
+		const { database, queue, photos } = fakeDatabase({
+			findAbandonedUploads: vi.fn(async () => [{ ticketId: 'old', storageKeys: ['tickets/a', 'tickets/b'] }]),
+			deleteAbandonedReceipt: vi.fn(async () => {
+				order.push('receipt')
+				return true
+			}),
+		})
+		photos.deleteAll = vi.fn(async () => void order.push('photos'))
+
+		const summary = await reconcileReceipts({ database, queue, photos, now: () => NOW })
+
+		expect(order).toEqual(['photos', 'receipt'])
+		expect(photos.deleteAll).toHaveBeenCalledWith(['tickets/a', 'tickets/b'])
+		expect(summary.abandonedUploads).toBe(1)
+		const cutoff = vi.mocked(database.findAbandonedUploads).mock.calls[0][0]
+		expect(NOW.getTime() - cutoff.getTime()).toBe(7 * 24 * 60 * 60 * 1000)
+	})
+
+	it('keeps the receipt when its photos cannot be deleted, and still cleans the next one', async () => {
+		const { database, queue, photos } = fakeDatabase({
+			findAbandonedUploads: vi.fn(async () => [
+				{ ticketId: 'broken', storageKeys: ['tickets/x'] },
+				{ ticketId: 'fine', storageKeys: ['tickets/y'] },
+			]),
+		})
+		photos.deleteAll = vi.fn(async (keys: string[]) => {
+			if (keys[0] === 'tickets/x') throw new Error('S3 down')
+		})
+
+		const summary = await reconcileReceipts({ database, queue, photos, now: () => NOW })
+
+		expect(database.deleteAbandonedReceipt).toHaveBeenCalledTimes(1)
+		expect(database.deleteAbandonedReceipt).toHaveBeenCalledWith('fine')
+		expect(summary).toMatchObject({ abandonedUploads: 1, cleanupFailures: 1 })
 	})
 })
 
@@ -93,10 +135,13 @@ describe('createSupabaseMaintenance', () => {
 		await database.findStuck(NOW, NOW, 10)
 		await database.findPaused(5)
 		await database.resume(TICKET)
-		await database.failAbandonedUploads(NOW, 'message')
+		await database.findAbandonedUploads(NOW, 10)
+		await database.deleteAbandonedReceipt(TICKET)
 
-		expect(urls.length).toBeGreaterThanOrEqual(6)
+		expect(urls.length).toBeGreaterThanOrEqual(7)
 		for (const url of urls) expect(url).toContain('image_storage=eq.s3')
+		// Deleting a receipt is only ever allowed while it is still waiting for its photos.
+		expect(urls.filter(url => url.includes('pending_upload')).length).toBeGreaterThanOrEqual(2)
 	})
 
 	it('rejects a ticket id that is not a UUID before building any URL', async () => {

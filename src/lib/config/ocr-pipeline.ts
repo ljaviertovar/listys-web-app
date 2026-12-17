@@ -10,6 +10,7 @@
 export const SECOND = 1_000
 export const MINUTE = 60 * SECOND
 const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
 const MB = 1024 * 1024
 
 export type OcrPageRole = 'full' | 'start' | 'middle' | 'end'
@@ -35,7 +36,10 @@ export const OCR_IMAGE = {
 
 export const OCR_UPLOAD = {
 	presignTtlMs: 5 * MINUTE,
-	abandonAfterMs: 24 * HOUR,
+	// Counted from the creation of a receipt still in `pending_upload`. The card warns from `warnAfterMs` and the receipt
+	// with its photos is deleted at `abandonAfterMs`, so the warning gives the person the last 48 hours.
+	warnAfterMs: 5 * DAY,
+	abandonAfterMs: 7 * DAY,
 } as const
 
 export const OCR_BUDGET = {
@@ -51,6 +55,8 @@ export const OCR_ROLLOUT = {
 
 export function assertOcrPipelineConfig(): void {
 	const problems: string[] = []
+
+	if (OCR_UPLOAD.warnAfterMs >= OCR_UPLOAD.abandonAfterMs) problems.push('warnAfterMs must be earlier than abandonAfterMs')
 
 	if (OCR_ROLLOUT.percent < 0 || OCR_ROLLOUT.percent > 100) problems.push('rollout percent must be between 0 and 100')
 	for (const [count, roles] of Object.entries(OCR_PAGES.rolesByCount)) {

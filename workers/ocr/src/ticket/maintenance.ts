@@ -19,8 +19,20 @@ export interface MaintenanceDatabase {
 	budgetRoomUsd(now: Date): Promise<number>
 	/** Moves a paused receipt back to the queue. `false` when it was no longer paused. */
 	resume(ticketId: string): Promise<boolean>
-	/** Receipts whose upload was never completed. They are marked failed, not deleted. */
-	failAbandonedUploads(olderThan: Date, message: string): Promise<number>
+	/** Receipts left in `pending_upload` since before `olderThan`, with the stored photos they own. */
+	findAbandonedUploads(olderThan: Date, limit: number): Promise<AbandonedUpload[]>
+	/** Deletes the receipt row (its page rows go with it). `false` when it was no longer in `pending_upload`. */
+	deleteAbandonedReceipt(ticketId: string): Promise<boolean>
+}
+
+export interface AbandonedUpload {
+	ticketId: string
+	storageKeys: string[]
+}
+
+export interface PhotoDeleter {
+	/** Deletes the objects; a key that is already gone is not an error. */
+	deleteAll(storageKeys: string[]): Promise<void>
 }
 
 export interface ReadQueue {
@@ -29,7 +41,6 @@ export interface ReadQueue {
 
 // Shown to the person; free of provider names and internal detail.
 export const DEAD_LETTER_MESSAGE = 'We could not read this receipt after several tries. Try again later.'
-export const ABANDONED_UPLOAD_MESSAGE = 'The photos were not uploaded. Add them again to read this receipt.'
 
 export async function failDeadLetteredReceipt(ticketId: string, database: MaintenanceDatabase): Promise<'failed' | 'already_final'> {
 	const changed = await database.failReceipt(ticketId, DEAD_LETTER_MESSAGE)
@@ -40,18 +51,28 @@ export async function failDeadLetteredReceipt(ticketId: string, database: Mainte
 
 export interface ReconcileSummary {
 	abandonedUploads: number
+	cleanupFailures: number
 	requeuedStuck: number
 	resumedPaused: number
 	sendFailures: number
 }
 
-export async function reconcileReceipts(deps: { database: MaintenanceDatabase; queue: ReadQueue; now?: () => Date }): Promise<ReconcileSummary> {
-	const { database, queue } = deps
+export async function reconcileReceipts(deps: { database: MaintenanceDatabase; queue: ReadQueue; photos: PhotoDeleter; now?: () => Date }): Promise<ReconcileSummary> {
+	const { database, queue, photos } = deps
 	const now = deps.now?.() ?? new Date()
-	const summary: ReconcileSummary = { abandonedUploads: 0, requeuedStuck: 0, resumedPaused: 0, sendFailures: 0 }
+	const summary: ReconcileSummary = { abandonedUploads: 0, cleanupFailures: 0, requeuedStuck: 0, resumedPaused: 0, sendFailures: 0 }
 	let remaining: number = OCR_PROCESSING.maxRequeuePerRun
 
-	summary.abandonedUploads = await database.failAbandonedUploads(new Date(now.getTime() - OCR_UPLOAD.abandonAfterMs), ABANDONED_UPLOAD_MESSAGE)
+	// The photos go first: if S3 fails the receipt stays and the next run tries again, so a photo never outlives its receipt.
+	// The card warned the person 48 hours earlier (`OCR_UPLOAD.warnAfterMs`).
+	for (const upload of await database.findAbandonedUploads(new Date(now.getTime() - OCR_UPLOAD.abandonAfterMs), OCR_PROCESSING.maxCleanupPerRun)) {
+		try {
+			await photos.deleteAll(upload.storageKeys)
+			if (await database.deleteAbandonedReceipt(upload.ticketId)) summary.abandonedUploads++
+		} catch {
+			summary.cleanupFailures++
+		}
+	}
 
 	const send = async (ticketId: string): Promise<boolean> => {
 		try {

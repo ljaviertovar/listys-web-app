@@ -95,7 +95,7 @@ flowchart LR
 | S3 | Fotos privadas con keys opacas (`tickets/{ticketId}/p{index}-{uploadId}.jpg`), sin PII en la key |
 | SQS + DLQ | Buffer durable; solo lleva IDs, nunca binarios |
 | Lambda worker | Claim, extracción por página, consolidación, validación y persistencia atómica |
-| Reconciliador | Reenvía a la cola los recibos atascados (duplicar un mensaje es inofensivo: el claim lo ignora), reanuda `PAUSED_BUDGET` solo mientras el presupuesto del mes tenga hueco y marca como fallidas las subidas abandonadas (no borra sus fotos todavía). Solo toca recibos de la nueva ruta (`image_storage = s3`) |
+| Reconciliador | Reenvía a la cola los recibos atascados (duplicar un mensaje es inofensivo: el claim lo ignora), reanuda `PAUSED_BUDGET` solo mientras el presupuesto del mes tenga hueco y elimina las subidas que llevan 7 días en `PENDING_UPLOAD` (primero las fotos de S3, después el recibo). Solo toca recibos de la nueva ruta (`image_storage = s3`) |
 | Consumidor de la DLQ | Marca como fallido el recibo con un mensaje aprobado y libera su reserva de presupuesto; si él mismo falla, el mensaje se queda en la DLQ |
 | Supabase | Fuente de verdad del estado, RLS por `user_id`, RPCs transaccionales y Realtime |
 
@@ -189,7 +189,7 @@ Se le pasa al modelo el país del usuario como pista para interpretar números (
 stateDiagram-v2
   [*] --> PENDING_UPLOAD
   PENDING_UPLOAD --> QUEUED: uploads:complete verificado
-  PENDING_UPLOAD --> [*]: abandonado 24 h (limpieza)
+  PENDING_UPLOAD --> [*]: abandonado 7 días (se eliminan fotos y recibo)
   QUEUED --> PROCESSING: claim
   PROCESSING --> COMPLETED: válido y persistido
   PROCESSING --> NEEDS_REVIEW: dudoso o incoherente
@@ -203,7 +203,7 @@ stateDiagram-v2
 
 | Estado | Lo que ve el usuario | Editable (fecha, tienda, grupo, gastos) |
 |---|---|---|
-| `PENDING_UPLOAD` | "Subida incompleta", con botón para reintentar las páginas que faltan | No |
+| `PENDING_UPLOAD` | "Subida incompleta", con botón para reintentar las páginas que faltan. Desde el día 5 avisa de que se eliminará en 48 horas | No |
 | `QUEUED` / `PROCESSING` | "Leyendo…"; solo lectura, con opción de cancelar | No |
 | `PAUSED_BUDGET` | "En espera, se leerá automáticamente" | No |
 | `NEEDS_REVIEW` | Motivo + acción (reordenar, añadir foto, volver a leer) | No |
@@ -297,7 +297,7 @@ flowchart TD
 - **Logs:** nunca fotos, URLs firmadas, tokens ni texto del recibo. Solo `ticket_id` y métricas.
 - **Salida del modelo:** se trata como no confiable (prompt injection dentro del recibo). Se valida con Zod y el modelo no tiene acceso a tools.
 - **IAM:** permisos mínimos por función. Las API keys de las Lambdas (Gemini, OpenAI y la key del worker de Supabase) están en SSM Parameter Store (`SecureString`); los secretos de la app, en variables de entorno de Vercel.
-- **Retención:** las fotos se conservan mientras exista el ticket. Borrar el ticket o la cuenta borra las fotos en cascada. Una regla de lifecycle elimina las subidas abandonadas.
+- **Retención:** las fotos se conservan mientras exista el ticket. Borrar el ticket o la cuenta borra las fotos en cascada. Una subida que se queda en `PENDING_UPLOAD` se avisa a los 5 días y se elimina a los 7: el reconciliador borra primero las fotos de S3 y después el recibo.
 - **Edición:** el servidor solo acepta cambios de fecha, tienda, grupo y gastos si el ticket está `COMPLETED` (si no, responde 409), además de RLS.
 
 ## 13. Observabilidad y SLO
@@ -346,7 +346,7 @@ Pendiente de la fase 1: el camino síncrono todavía lee `ocr-policy.ts` y `limi
 | HEIC, orientación EXIF | Se convierte y orienta en el cliente; el worker valida los magic bytes |
 | OpenCV no detecta bordes | Se usa la foto original reducida |
 | La URL presignada caduca o la red es lenta | Se pide una nueva por página y se reintenta |
-| Se cierra la app a mitad de la subida | "Subida incompleta" al volver; si no se retoma, se limpia a las 24 h |
+| Se cierra la app a mitad de la subida | "Subida incompleta" al volver; a los 5 días avisa y, si no se retoma, se elimina a los 7 |
 | Editar o borrar mientras se lee | Solo lectura mientras se procesa; el borrado cancela, el worker comprueba que el ticket existe y descarta |
 | Evento duplicado o desordenado, Lambda interrumpida | Claim con lease + clave de idempotencia; el reconciliador recupera los leases vencidos |
 | Redrive de la DLQ con una versión vieja del extractor | `extractor_version` en la clave; se reprocesa con la versión actual |

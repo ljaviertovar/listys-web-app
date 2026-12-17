@@ -49,17 +49,27 @@ Tras confirmar la subida, la lectura SHALL continuar aunque la persona cierre la
 
 ### Requirement: An interrupted upload can be resumed
 
-Un recibo cuya subida no se completó SHALL mostrarse como subida incompleta, con la opción de reintentar las fotos que faltan. Si no se completa en 24 horas, el recibo y sus fotos subidas SHALL eliminarse.
+Un recibo cuya subida no se completó SHALL mostrarse como subida incompleta, con la opción de reintentar las fotos que faltan. A los 5 días de haberse creado, la tarjeta del recibo SHALL avisar de que se eliminará en 48 horas si no se termina de subir. Si no se completa en 7 días, el recibo y sus fotos subidas SHALL eliminarse.
 
 #### Scenario: Resume after losing connection
 
 - **WHEN** la persona pierde la conexión tras subir una de tres fotos y vuelve a la app
 - **THEN** ve el recibo como subida incompleta y puede reintentar las dos fotos que faltan
 
+#### Scenario: Warning before deletion
+
+- **WHEN** un recibo lleva 5 días como subida incompleta
+- **THEN** su tarjeta muestra que se eliminará en 48 horas si no se termina de leer, y sigue permitiendo reintentar las fotos que faltan
+
 #### Scenario: Abandoned upload
 
-- **WHEN** un recibo lleva 24 horas como subida incompleta
+- **WHEN** un recibo lleva 7 días como subida incompleta
 - **THEN** el recibo y sus fotos se eliminan
+
+#### Scenario: Upload completed before the deadline
+
+- **WHEN** la persona completa la subida antes de que se cumplan los 7 días
+- **THEN** el recibo se lee con normalidad y no se elimina
 
 ### Requirement: Reading a receipt never duplicates its result
 

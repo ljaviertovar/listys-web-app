@@ -110,6 +110,8 @@ export const OCR_CIRCUIT_BREAKER = {
 export const OCR_PROCESSING = {
 	pageParallelism: OCR_PAGES.max,
 	maxRequeuePerRun: 100,
+	// Abandoned uploads deleted per reconciler run; the rest wait for the next one.
+	maxCleanupPerRun: 50,
 } as const
 
 export const OCR_VALIDATION = {
