@@ -2,21 +2,12 @@
 // only (migration 20261215000002), so this key never leaves the Lambda.
 
 import type { Claim, ReceiptDatabase, StoredPage } from './ports.ts'
+import { createSupabaseRequest, type SupabaseConnection } from './supabase-request.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export function createSupabaseDatabase(options: { url: string; serviceKey: string; fetchImpl?: typeof fetch }): ReceiptDatabase {
-	const doFetch = options.fetchImpl ?? fetch
-	const base = options.url.replace(/\/+$/, '')
-	const headers = { apikey: options.serviceKey, authorization: `Bearer ${options.serviceKey}`, 'content-type': 'application/json' }
-
-	async function request<T>(path: string, init: RequestInit, what: string): Promise<T> {
-		const response = await doFetch(`${base}${path}`, { ...init, headers })
-		// Only the name and the status: the body can echo the arguments, which include receipt data.
-		if (!response.ok) throw new Error(`Supabase ${what} failed with HTTP ${response.status}`)
-		const text = await response.text()
-		return (text ? JSON.parse(text) : null) as T
-	}
+export function createSupabaseDatabase(connection: SupabaseConnection): ReceiptDatabase {
+	const request = createSupabaseRequest(connection)
 
 	const rpc = <T>(name: string, args: Record<string, unknown>) =>
 		request<T>(`/rest/v1/rpc/${name}`, { method: 'POST', body: JSON.stringify(args) }, name)

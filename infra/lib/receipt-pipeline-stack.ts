@@ -52,7 +52,8 @@ export class ReceiptPipelineStack extends Stack {
 			removalPolicy: RemovalPolicy.RETAIN,
 			cors: [{ allowedMethods: [s3.HttpMethods.POST], allowedOrigins: [...settings.appOrigins], allowedHeaders: ['*'] }],
 			// No caducan las fotos por edad: S3 no distingue una carga abandonada de un recibo válido.
-			// La limpieza de cargas abandonadas queda pendiente de implementar en el reconciliador.
+			// El reconciliador marca como fallidos los recibos con carga abandonada, pero no borra sus fotos: falta
+			// concederle s3:DeleteObject sobre tickets/* y decidir cuándo se pueden borrar.
 			lifecycleRules: [{ abortIncompleteMultipartUploadAfter: Duration.days(1) }],
 		})
 

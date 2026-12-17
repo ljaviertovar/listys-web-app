@@ -95,7 +95,8 @@ flowchart LR
 | S3 | Fotos privadas con keys opacas (`tickets/{ticketId}/p{index}-{uploadId}.jpg`), sin PII en la key |
 | SQS + DLQ | Buffer durable; solo lleva IDs, nunca binarios |
 | Lambda worker | Claim, extracción por página, consolidación, validación y persistencia atómica |
-| Reconciliador | Recupera tickets atascados, reencola `PAUSED_BUDGET` cuando hay cupo, limpia subidas abandonadas e informa del estado de la DLQ |
+| Reconciliador | Reenvía a la cola los recibos atascados (duplicar un mensaje es inofensivo: el claim lo ignora), reanuda `PAUSED_BUDGET` solo mientras el presupuesto del mes tenga hueco y marca como fallidas las subidas abandonadas (no borra sus fotos todavía). Solo toca recibos de la nueva ruta (`image_storage = s3`) |
+| Consumidor de la DLQ | Marca como fallido el recibo con un mensaje aprobado y libera su reserva de presupuesto; si él mismo falla, el mensaje se queda en la DLQ |
 | Supabase | Fuente de verdad del estado, RLS por `user_id`, RPCs transaccionales y Realtime |
 
 ## 5. Flujo
