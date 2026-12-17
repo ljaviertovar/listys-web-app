@@ -62,7 +62,7 @@ export const OCR_PROVIDERS = [
 
 // Part of the idempotency key: a new prompt or schema version may read the same photo again.
 export const OCR_EXTRACTOR = {
-	promptVersion: 'v1',
+	promptVersion: 'v2',
 	schemaVersion: 'v1',
 } as const
 

@@ -66,8 +66,12 @@ e2e/fixtures/*.png
 /scripts
 /output
 
-#design
+# design
 /docs/design/audit-findings/assets/**
 /public/docs/**
+
+# supabase
+/supabase/.temp
+
 # aws cdk
 /infra/cdk.out

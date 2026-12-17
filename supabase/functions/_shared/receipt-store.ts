@@ -10,7 +10,7 @@ export interface OcrPayload<T> {
   purchaseDate: string | null
 }
 
-function sanitizePurchaseDate(raw: unknown): string | null {
+export function sanitizePurchaseDate(raw: unknown): string | null {
   if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw) || raw.startsWith('0000')) return null
   const date = new Date(`${raw}T00:00:00Z`)
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === raw ? raw : null
@@ -91,11 +91,18 @@ ${first ? STORE_NAME_INSTRUCTIONS : ''}
 ${last ? TOTAL_INSTRUCTIONS : ''}`
 }
 
-const STORE_NAME_INSTRUCTIONS = `This photo shows the TOP of the receipt. Also read the store (merchant) name printed in the header.
-STORE NAME RULES:
+// Exported so the per-page prompts of the asynchronous pipeline give the same rules as the synchronous path.
+export const STORE_NAME_RULES = `STORE NAME RULES:
 - Use the business name as printed at the top (e.g. "NO FRILLS", "Walmart Supercentre").
 - Do NOT include the address, phone number, website, cashier, register or transaction numbers.
 - If no store name is clearly printed, set "store_name" to null. Never guess it from the products.`
 
+export const PURCHASE_DATE_RULES = `Read the actual transaction date printed in this photo and normalize it to YYYY-MM-DD. The date can be anywhere on the receipt. Ignore offer dates, return deadlines and other dates that are not the transaction date. If it is missing, unclear, or the date order is ambiguous from the receipt context, set "purchase_date" to null. Never guess.`
+
+export const TOTAL_RULES = `Do not use subtotal, tax, tendered amount, change, or a sum of item lines as the total. If the final total is not clearly printed, return null. Never guess.`
+
+const STORE_NAME_INSTRUCTIONS = `This photo shows the TOP of the receipt. Also read the store (merchant) name printed in the header.
+${STORE_NAME_RULES}`
+
 const TOTAL_INSTRUCTIONS = `This photo shows the BOTTOM/LAST section of the receipt. Also read the final total paid printed on the receipt.
-Return the printed final total in the "total" field of the JSON object. Do not use subtotal, tax, tendered amount, change, or a sum of item lines. If the final total is not clearly printed, return null. Never guess.`
+Return the printed final total in the "total" field of the JSON object. ${TOTAL_RULES}`

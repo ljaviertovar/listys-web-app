@@ -153,7 +153,9 @@ Qué se pide en cada rol (prompts versionados en `OCR_EXTRACTOR.promptVersion`):
 - **Inicio:** comercio, fecha (si aparece) y líneas.
 - **Medio:** solo líneas.
 - **Final:** líneas, subtotal, impuestos, descuentos, total y fecha (si aparece).
-- **En todas:** la fecha con su texto de evidencia, la moneda ISO 4217 y un indicador de "no es un recibo" o "hay varios recibos".
+- **En todas:** la fecha con su texto de evidencia, la moneda ISO 4217 y un indicador de "no es un recibo" o "hay varios recibos". Todas las páginas devuelven además un total **solo si está impreso en esa foto**: así la consolidación detecta un total en una página que no es la última (orden dudoso). Si una sola página marca "no es un recibo" o "hay varios recibos", el recibo completo falla con ese motivo.
+
+Los prompts están en `supabase/functions/_shared/receipt-page-prompts.ts` y la consolidación en `receipt-consolidation.ts`. Los prompts piden devolver solo productos, tienda, fecha y montos (subtotal, impuesto, descuentos, total) con la moneda, y nunca números de tarjeta, cuenta o fidelidad, teléfonos ni direcciones. El país se pasa como código ISO de dos letras; cualquier otro texto se ignora para que un dato del perfil no pueda colar instrucciones en el prompt.
 
 Se le pasa al modelo el país del usuario como pista para interpretar números (`1.234,56` frente a `1,234.56`) y fechas (DD/MM frente a MM/DD).
 
