@@ -102,7 +102,9 @@ omitted from this document.
 │   ├── functions/                         # OCR Edge Functions
 │   └── migrations/                        # Version-controlled timestamped SQL migrations
 ├── workers/
-│   └── ocr/src/handlers/                  # Lambda handlers (pnpm workspace package)
+│   └── ocr/
+│       ├── src/handlers/                  # Lambda handlers (pnpm workspace package)
+│       └── evals/                         # Expected values of the test receipts (photos stay out of git)
 ├── next.config.ts                         # Next.js configuration
 ├── tsconfig.json                          # TypeScript configuration
 ├── vitest.config.ts                       # Vitest configuration
