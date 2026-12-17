@@ -159,27 +159,27 @@ Un recibo SHALL marcarse como posible duplicado cuando una de sus fotos es idén
 - **WHEN** la persona sube de nuevo un recibo con la misma tienda, fecha y total que otro suyo
 - **THEN** el recibo se lee y se muestra como posible duplicado con la opción de borrarlo
 
-### Requirement: A failing provider falls back to another one
+### Requirement: A failing model falls back to the next one
 
-Cada página SHALL leerse primero con el proveedor primario. Si este agota su tiempo, está saturado, falla en el servidor o devuelve una respuesta inválida, la página SHALL leerse una vez con el proveedor de respaldo. Un archivo inválido o un error de credenciales MUST NOT provocar fallback.
+Cada página SHALL leerse primero con el modelo primario. Si este agota su tiempo, está saturado, falla en el servidor o devuelve una respuesta inválida, la página SHALL leerse una vez con el siguiente modelo de la cadena, y así hasta agotar el tiempo disponible para la página. Un archivo inválido o un error de credenciales MUST NOT provocar fallback.
 
-#### Scenario: Primary provider busy
+#### Scenario: Primary model busy
 
-- **WHEN** el proveedor primario responde que está saturado
-- **THEN** la página se lee con el proveedor de respaldo y el recibo se completa
+- **WHEN** el modelo primario responde que está saturado
+- **THEN** la página se lee con el siguiente modelo de la cadena y el recibo se completa
 
 #### Scenario: Invalid file
 
 - **WHEN** una foto almacenada no es una imagen válida
-- **THEN** el recibo falla sin llamar a ningún proveedor
+- **THEN** el recibo falla sin llamar a ningún modelo
 
 ### Requirement: Temporary failures are retried automatically before failing
 
 Si una lectura falla por una causa temporal, SHALL reintentarse automáticamente hasta 3 veces con espera creciente. Agotados esos reintentos, el recibo SHALL quedar fallido y la persona SHALL poder reintentar la lectura a mano hasta 3 veces. El equipo SHALL recibir una alerta.
 
-#### Scenario: Both providers down
+#### Scenario: Every model down
 
-- **WHEN** los dos proveedores fallan en los tres intentos automáticos
+- **WHEN** todos los modelos de la cadena fallan en los tres intentos automáticos
 - **THEN** el recibo queda fallido con un mensaje claro y la opción de reintentar
 
 #### Scenario: Manual retries used up

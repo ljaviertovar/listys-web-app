@@ -31,14 +31,14 @@ Para sostener picos de 100 personas por minuto sin perder recibos, sin duplicarl
   Después valida la coherencia (la suma de líneas frente al total, la moneda y la fecha) y guarda todo en una sola transacción.
 - **Estados nuevos del recibo:** subida incompleta, en cola, en espera de cupo y necesita revisión, además de leyendo, leído y fallido. La pantalla se actualiza sola (Realtime) y la persona puede cerrar la app.
 - **Lectura 100 % automática.** Nunca se cargan productos a mano. "Necesita revisión" pide una acción que vuelve a leer: reordenar, añadir o reemplazar una foto, o volver a leer.
-- **Proveedores.** Gemini es el primario y OpenAI el respaldo, ambos vía AI SDK. Hay un intento por proveedor, circuit breaker y 3 reintentos automáticos de la cola. Después, la persona puede reintentar a mano hasta 3 veces.
+- **Modelos.** Una cadena de modelos Gemini vía AI SDK: Hydrogen es el primario y 3.5 Flash-Lite, 3.8 Flash, 3.5 Flash y 3.1 Flash-Lite son los respaldos, en ese orden. OpenAI queda fuera de esta iteración. Hay un intento por modelo, circuit breaker y 3 reintentos automáticos de la cola. Después, la persona puede reintentar a mano hasta 3 veces.
 - **Presupuesto de IA.** Hay una cuota por persona y día y un tope global mensual con reserva atómica antes de cada llamada. Al agotarse, el recibo queda en espera y se lee solo cuando vuelve a haber cupo.
 - **Detecciones automáticas:**
   - las fotos que no son un recibo, o que contienen varios recibos, fallan con su motivo y sin gastar reintentos;
   - los posibles duplicados se marcan;
   - las fechas ambiguas quedan "por confirmar".
 - **Edición acotada.** Fecha, tienda, grupo y "contar en gastos" solo se pueden editar cuando el recibo terminó de leerse correctamente.
-- **Configuración por dueño.** Cada valor se define una vez, en `src/lib/config/ocr-pipeline.ts` (reglas que comparten app y worker), `workers/ocr/src/config.ts` (lectura: timeouts, proveedores, reintentos y validación) y `infra/lib/ocr-settings.ts` (tamaños en AWS).
+- **Configuración por dueño.** Cada valor se define una vez, en `src/lib/config/ocr-pipeline.ts` (reglas que comparten app y worker), `workers/ocr/src/config.ts` (lectura: timeouts, modelos, reintentos y validación) y `infra/lib/ocr-settings.ts` (tamaños en AWS).
 - **Migración sin cortes.** Feature flag `off` → `shadow` → `on` con porcentaje. Después se retiran el camino síncrono y las Edge Functions `process-ticket-ocr*`. Las fotos existentes siguen en Supabase Storage.
 
 ## Capabilities
@@ -49,7 +49,7 @@ Para sostener picos de 100 personas por minuto sin perder recibos, sin duplicarl
   - entrega única con idempotencia;
   - roles de página y consolidación;
   - validación y motivos de revisión;
-  - proveedores con fallback y reintentos;
+  - modelos con fallback y reintentos;
   - cuota y presupuesto;
   - recuperación de trabajos atascados;
   - detección de duplicados y de fotos que no son recibos.
@@ -83,7 +83,7 @@ Para sostener picos de 100 personas por minuto sin perder recibos, sin duplicarl
   - Paquetes de un workspace pnpm.
   - Entornos staging y prod desplegados con GitHub Actions + OIDC, en la misma región que Supabase. La rama `staging` despliega staging y el merge a `main` despliega producción; staging tiene su propio proyecto de Supabase.
   - La app Next.js se despliega en Vercel: sus secretos son variables de entorno de Vercel por entorno y accede a AWS con Vercel OIDC y un rol de permisos mínimos.
-- **Dependencias:** AI SDK (`ai`, `@ai-sdk/google`, `@ai-sdk/openai`), AWS SDK v3 (S3, SQS, SSM), `@vercel/oidc-aws-credentials-provider` y `aws-cdk-lib`.
+- **Dependencias:** AI SDK (`ai`, `@ai-sdk/google`), AWS SDK v3 (S3, SQS, SSM), `@vercel/oidc-aws-credentials-provider` y `aws-cdk-lib`.
 - **Código afectado:**
   - `src/lib/server/services/{ticket-ocr,tickets.service}.ts`;
   - `src/app/api/v1/tickets/**`;
