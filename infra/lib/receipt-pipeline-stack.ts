@@ -84,6 +84,8 @@ export class ReceiptPipelineStack extends Stack {
 			reportBatchItemFailures: true,
 		}))
 		bucket.grantRead(worker, PHOTO_KEYS)
+		// El worker lee las fotos por el nombre del bucket; no es un secreto.
+		worker.addEnvironment('RECEIPTS_BUCKET', bucket.bucketName)
 
 		// Conecta la DLQ a su consumidor; por ahora su handler falla para conservar los mensajes.
 		const deadLetterConsumer = this.handler('DeadLetterConsumer', 'dlq-consumer', environment, {

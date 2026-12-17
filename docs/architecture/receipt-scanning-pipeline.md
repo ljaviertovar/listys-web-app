@@ -388,7 +388,7 @@ Pasos manuales, una vez por ambiente. Los identificadores de cuenta y los ARN no
 
 1. Cuenta de AWS propia, con acceso por IAM Identity Center y permiso `AdministratorAccess` para quien hace el bootstrap (`PowerUserAccess` no puede crear los roles).
 2. `npx aws-cdk@latest bootstrap aws://<ACCOUNT_ID>/<REGION> --profile <PERFIL>`. Antes, comprobar la cuenta y el rol con `aws sts get-caller-identity`.
-3. Parámetros `SecureString` en `/listys/{env}/ocr/`: `gemini-api-key`, `openai-api-key` y `supabase-worker-key`.
+3. Parámetros `SecureString` en `/listys/{env}/ocr/`: `gemini-api-key`, `supabase-url` y `supabase-worker-key` (el worker los lee al arrancar; `openai-api-key` ya no se usa en esta iteración).
 4. Proveedor OIDC de GitHub y un rol por ambiente que solo confíe en su environment (`repo:<OWNER>/<REPO>:environment:<ENV>`) y pueda asumir `cdk-hnb659fds-*`. Los environments de GitHub en repositorios privados requieren un plan de pago; sin ellos, la confianza se limita por rama.
 5. Proveedor OIDC de Vercel; el rol de la app lo crea CDK.
 6. Variables en GitHub (`AWS_ROLE_ARN`, `AWS_REGION`) y en Vercel (`AWS_REGION`, `AWS_ROLE_ARN`, `OCR_RECEIPTS_BUCKET`, `OCR_READ_QUEUE_URL`; Preview limitado a la rama `staging`, y Production).
