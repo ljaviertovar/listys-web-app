@@ -5,7 +5,7 @@ import { buildListDisplayNames, getReceiptName } from '@/utils'
  * records the API already returns, so the components stay presentational and nothing on screen is invented.
  */
 
-type OcrStatus = 'pending' | 'processing' | 'completed' | 'failed' | null
+type OcrStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'pending_upload' | 'queued' | 'needs_review' | 'paused_budget' | null
 
 export interface DashboardBaseListInput {
 	id: string

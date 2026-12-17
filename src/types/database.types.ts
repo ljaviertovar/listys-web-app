@@ -459,6 +459,44 @@ export type Database = {
           },
         ]
       }
+      ticket_pages: {
+        Row: {
+          created_at: string
+          id: string
+          page_index: number
+          role: string | null
+          sha256: string
+          storage_key: string
+          ticket_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          page_index: number
+          role?: string | null
+          sha256: string
+          storage_key: string
+          ticket_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          page_index?: number
+          role?: string | null
+          sha256?: string
+          storage_key?: string
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ticket_pages_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tickets: {
         Row: {
           attached_total_amount: number | null
@@ -468,12 +506,14 @@ export type Database = {
           id: string
           image_path: string
           image_paths: string[] | null
+          image_storage: string
           include_in_spending: boolean
           purchase_date: string | null
           purchase_date_by_user: boolean
           ocr_attempts: number
           ocr_error: string | null
           ocr_status: Database["public"]["Enums"]["ocr_status"] | null
+          page_count: number | null
           processed_at: string | null
           shopping_session_id: string | null
           store_id: string | null
@@ -491,12 +531,14 @@ export type Database = {
           id?: string
           image_path: string
           image_paths?: string[] | null
+          image_storage?: string
           include_in_spending?: boolean
           purchase_date?: string | null
           purchase_date_by_user?: boolean
           ocr_attempts?: number
           ocr_error?: string | null
           ocr_status?: Database["public"]["Enums"]["ocr_status"] | null
+          page_count?: number | null
           processed_at?: string | null
           shopping_session_id?: string | null
           store_id?: string | null
@@ -514,12 +556,14 @@ export type Database = {
           id?: string
           image_path?: string
           image_paths?: string[] | null
+          image_storage?: string
           include_in_spending?: boolean
           purchase_date?: string | null
           purchase_date_by_user?: boolean
           ocr_attempts?: number
           ocr_error?: string | null
           ocr_status?: Database["public"]["Enums"]["ocr_status"] | null
+          page_count?: number | null
           processed_at?: string | null
           shopping_session_id?: string | null
           store_id?: string | null
@@ -964,7 +1008,15 @@ export type Database = {
       }
     }
     Enums: {
-      ocr_status: "pending" | "processing" | "completed" | "failed"
+      ocr_status:
+        | "pending"
+        | "processing"
+        | "completed"
+        | "failed"
+        | "pending_upload"
+        | "queued"
+        | "needs_review"
+        | "paused_budget"
       shopping_session_status: "active" | "completed"
     }
     CompositeTypes: {
@@ -1093,7 +1145,16 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      ocr_status: ["pending", "processing", "completed", "failed"],
+      ocr_status: [
+        "pending",
+        "processing",
+        "completed",
+        "failed",
+        "pending_upload",
+        "queued",
+        "needs_review",
+        "paused_budget",
+      ],
       shopping_session_status: ["active", "completed"],
     },
   },
