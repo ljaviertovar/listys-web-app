@@ -104,6 +104,7 @@ omitted from this document.
 ├── workers/
 │   └── ocr/
 │       ├── src/handlers/                  # Lambda handlers (pnpm workspace package)
+│       ├── src/router/                    # Model chain for one page: schema, errors, circuit breaker
 │       └── evals/                         # Expected values of the test receipts (photos stay out of git)
 ├── next.config.ts                         # Next.js configuration
 ├── tsconfig.json                          # TypeScript configuration
@@ -188,7 +189,8 @@ compose a primitive to add domain behavior, but that behavior belongs outside `s
 
 - Keep AWS resources in `infra/` and Lambda code in `workers/<name>/`. Both are pnpm workspace packages. Code they
   share with the app, such as `src/lib/config/ocr-pipeline.ts`, must be free of runtime-specific dependencies and is loaded through relative
-  paths. Imports go one way: `infra/` may read `workers/` and `src/`, `workers/` may read `src/`, and `src/` reads neither.
+  paths. Imports go one way: `infra/` may read `workers/` and `src/`, `workers/` may read `src/` and the plain-TypeScript modules in `supabase/functions/_shared/` (receipt prompts and
+  consolidation, which the Edge Functions run too), and `src/` reads neither.
 - Add a new feature under `src/components/features/<domain>/` and pair it with domain types in `src/types/`, actions,
   validations, and services only as needed.
 - Keep base lists, shopping sessions, sharing, tickets, and OCR behavior in their existing domain modules;

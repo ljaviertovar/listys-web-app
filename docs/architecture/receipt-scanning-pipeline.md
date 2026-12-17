@@ -48,7 +48,7 @@ Además, es un proyecto demostrable de diseño de sistemas: colas, idempotencia,
 | Unidad de trabajo | Ticket de 1–3 páginas; **un mensaje SQS por ticket** | Las páginas solo tienen sentido juntas (cabecera, líneas, totales). Procesarlas sueltas rompería la consolidación. |
 | Disparador | El cliente llama a `uploads:complete`; la API verifica las páginas en S3 y encola | Es una barrera explícita de "todas subidas". El evento S3 llega por objeto y no sabe si faltan páginas. |
 | Subida | **Presigned POST** con `content-length-range` y checksum SHA-256 | Un PUT presignado no puede imponer el tamaño máximo. |
-| Proveedores | **Gemini (primario) → OpenAI (fallback)**, ambos vía AI SDK | Gemini ya está probado en producción; OpenAI da diversidad de proveedor. Bedrock queda fuera por ahora (Gemini no está en Bedrock). |
+| Modelos | **Gemini 4 Hydrogen (primario) → 3.8 Flash → 3.5 Flash**, vía AI SDK | Hydrogen fue el único que leyó bien todas las fechas de los recibos de prueba. Los respaldos van del más exacto al menos exacto; los Flash-Lite se descartaron porque leen mal las fechas con el año al final. OpenAI queda fuera de esta iteración (su clave no tiene créditos y `gpt-4.1-mini` se retira en enero de 2027). Bedrock queda fuera por ahora (Gemini no está en Bedrock). |
 | Reintentos | SQS es dueño de los reintentos; los proveedores no reintentan internamente | Un SDK que reintenta solo paga dos veces la misma página. |
 | Presupuesto | Cuota por usuario/día + tope global mensual (USD 10) | El riesgo real es el abuso de un solo usuario; el tope global es un kill-switch. |
 | Estado al cliente | Supabase Realtime sobre `tickets`, con polling como fallback | Ya está en el stack y evita hacer polling continuo. |
@@ -72,9 +72,8 @@ flowchart LR
   Q[SQS Standard] --> L[Lambda worker<br/>concurrencia acotada]
   Q -. 3 entregas fallidas .-> DLQ[SQS DLQ + alarma]
   SCH[EventBridge Scheduler] --> REC[Lambda reconciliador]
-  L --> R[Router: Gemini → OpenAI<br/>circuit breaker + budget]
+  L --> R[Router: cadena de modelos Gemini<br/>circuit breaker + budget]
   R --> G[Gemini API]
-  R --> OA[OpenAI API]
   O -->|1 crear ticket| API
   API -->|presigned POST x N| O
   O -->|2 POST directo| S3
@@ -96,7 +95,8 @@ flowchart LR
 | S3 | Fotos privadas con keys opacas (`tickets/{ticketId}/p{index}-{uploadId}.jpg`), sin PII en la key |
 | SQS + DLQ | Buffer durable; solo lleva IDs, nunca binarios |
 | Lambda worker | Claim, extracción por página, consolidación, validación y persistencia atómica |
-| Reconciliador | Recupera tickets atascados, reencola `PAUSED_BUDGET` cuando hay cupo, limpia subidas abandonadas e informa del estado de la DLQ |
+| Reconciliador | Reenvía a la cola los recibos atascados (duplicar un mensaje es inofensivo: el claim lo ignora), reanuda `PAUSED_BUDGET` solo mientras el presupuesto del mes tenga hueco y elimina las subidas que llevan 7 días en `PENDING_UPLOAD` (primero las fotos de S3, después el recibo). Solo toca recibos de la nueva ruta (`image_storage = s3`) |
+| Consumidor de la DLQ | Marca como fallido el recibo con un mensaje aprobado y libera su reserva de presupuesto; si él mismo falla, el mensaje se queda en la DLQ |
 | Supabase | Fuente de verdad del estado, RLS por `user_id`, RPCs transaccionales y Realtime |
 
 ## 5. Flujo
@@ -110,7 +110,7 @@ sequenceDiagram
   participant S3 as S3
   participant Q as SQS
   participant L as Lambda
-  participant AI as Gemini / OpenAI
+  participant AI as Gemini
   U->>C: 1–3 fotos ordenadas
   C->>C: Recorte, resize, sin EXIF, hash
   C->>API: POST /api/v1/tickets {page_count, sha256[]}
@@ -189,7 +189,7 @@ Se le pasa al modelo el país del usuario como pista para interpretar números (
 stateDiagram-v2
   [*] --> PENDING_UPLOAD
   PENDING_UPLOAD --> QUEUED: uploads:complete verificado
-  PENDING_UPLOAD --> [*]: abandonado 24 h (limpieza)
+  PENDING_UPLOAD --> [*]: abandonado 7 días (se eliminan fotos y recibo)
   QUEUED --> PROCESSING: claim
   PROCESSING --> COMPLETED: válido y persistido
   PROCESSING --> NEEDS_REVIEW: dudoso o incoherente
@@ -203,7 +203,7 @@ stateDiagram-v2
 
 | Estado | Lo que ve el usuario | Editable (fecha, tienda, grupo, gastos) |
 |---|---|---|
-| `PENDING_UPLOAD` | "Subida incompleta", con botón para reintentar las páginas que faltan | No |
+| `PENDING_UPLOAD` | "Subida incompleta", con botón para reintentar las páginas que faltan. Desde el día 5 avisa de que se eliminará en 48 horas | No |
 | `QUEUED` / `PROCESSING` | "Leyendo…"; solo lectura, con opción de cancelar | No |
 | `PAUSED_BUDGET` | "En espera, se leerá automáticamente" | No |
 | `NEEDS_REVIEW` | Motivo + acción (reordenar, añadir foto, volver a leer) | No |
@@ -249,9 +249,9 @@ flowchart TD
   V -->|Inválido| F[FAILED] --> ACK
   V --> BU{¿reserva de presupuesto?}
   BU -->|No| P[PAUSED_BUDGET] --> ACK
-  BU -->|Sí| G[Gemini: 1 intento, 30 s]
-  G -->|timeout / 429 / 5xx / JSON inválido| CB{¿OpenAI habilitado,<br/>circuito cerrado y financiado?}
-  CB -->|Sí| O[OpenAI: 1 intento, 30 s]
+  BU -->|Sí| G[Modelo 1 (Hydrogen): 1 intento]
+  G -->|timeout / 429 / 5xx / JSON inválido| CB{¿queda otro modelo,<br/>presupuesto de página, circuito cerrado y financiado?}
+  CB -->|Sí| O[Siguiente modelo de la cadena: 1 intento]
   CB -->|No| RT[Error: SQS reintenta con backoff]
   G -->|OK| Z[Zod + consolidación + reglas]
   O -->|OK| Z
@@ -262,9 +262,9 @@ flowchart TD
   RT -->|3 entregas| DLQ[DLQ → FAILED + alarma]
 ```
 
-- Un intento por proveedor y por página; nunca llamadas en paralelo al mismo proveedor para la misma página.
+- Un intento por modelo y por página, con el límite `attemptMs` de cada uno; nunca llamadas en paralelo al mismo modelo para la misma página. El router se detiene al agotar `pageBudgetMs` (70 s): un 503 o 429 responde en un segundo y deja pasar a los siguientes modelos; tras un timeout, el resto lo reintenta SQS.
 - **Nunca hay fallback** por un error de permisos, una API key inválida o un archivo inválido.
-- Circuit breaker por proveedor: tras 5 fallos seguidos, se abre durante 60 s.
+- Circuit breaker por modelo: tras 5 fallos seguidos, se abre durante 60 s.
 - Si la Lambda recibe varios mensajes a la vez, usa partial batch response (aunque el tamaño de lote es 1).
 - Fallo definitivo: 3 entregas automáticas y después `FAILED`; el usuario puede reintentar manualmente hasta 3 veces.
 
@@ -273,7 +273,7 @@ flowchart TD
 - **Antes de cada llamada:** se reserva de forma atómica el **peor coste** de la página (`worstCasePageCostUsd`). Después se concilia con los tokens reales.
 - **Cuota por usuario:** 20 tickets/día; se comprueba al crear el ticket.
 - **Tope global:** USD 10/mes, con alertas al 50, 80 y 100 %. Al agotarse, los tickets pasan a `PAUSED_BUDGET` y se leen solos en el siguiente periodo.
-- Los precios por modelo viven en la configuración y **se verifican antes de producción**: el de Gemini es un precio promocional que vence el 31/12/2026.
+- Los precios por modelo viven en la configuración y **se verifican antes de producción**: los de Gemini 3.6 y 3.8 Flash son promocionales hasta el 31/12/2026 y pasan al doble (1,50 / 7,50 USD) el 1/1/2027; la configuración ya usa la tarifa estándar.
 
 ## 11. Capacidad
 
@@ -297,7 +297,7 @@ flowchart TD
 - **Logs:** nunca fotos, URLs firmadas, tokens ni texto del recibo. Solo `ticket_id` y métricas.
 - **Salida del modelo:** se trata como no confiable (prompt injection dentro del recibo). Se valida con Zod y el modelo no tiene acceso a tools.
 - **IAM:** permisos mínimos por función. Las API keys de las Lambdas (Gemini, OpenAI y la key del worker de Supabase) están en SSM Parameter Store (`SecureString`); los secretos de la app, en variables de entorno de Vercel.
-- **Retención:** las fotos se conservan mientras exista el ticket. Borrar el ticket o la cuenta borra las fotos en cascada. Una regla de lifecycle elimina las subidas abandonadas.
+- **Retención:** las fotos se conservan mientras exista el ticket. Borrar el ticket o la cuenta borra las fotos en cascada. Una subida que se queda en `PENDING_UPLOAD` se avisa a los 5 días y se elimina a los 7: el reconciliador borra primero las fotos de S3 y después el recibo.
 - **Edición:** el servidor solo acepta cambios de fecha, tienda, grupo y gastos si el ticket está `COMPLETED` (si no, responde 409), además de RLS.
 
 ## 13. Observabilidad y SLO
@@ -308,7 +308,7 @@ flowchart TD
 | Edad del mensaje más antiguo en SQS | ≤ 2 min |
 | Mensajes en la DLQ | 0; alarma con 1 o más |
 | Tasa de `NEEDS_REVIEW` | Se mide contra el golden set; alarma si se dispara |
-| Tasa de fallback a OpenAI / circuito abierto | Alarma si es sostenida |
+| Tasa de fallback entre modelos / circuito abierto | Alarma si es sostenida |
 | Gasto del periodo | Alertas al 50, 80 y 100 % |
 | Errores y throttles de la Lambda, tickets atascados | Alarma |
 
@@ -321,7 +321,7 @@ flowchart TD
 Los valores están repartidos según quién los usa. Las importaciones van en un solo sentido (`infra` → `workers` → `src`):
 
 - [`src/lib/config/ocr-pipeline.ts`](../../src/lib/config/ocr-pipeline.ts): `OCR_PAGES`, `OCR_IMAGE`, `OCR_UPLOAD`, `OCR_BUDGET`, `OCR_ROLLOUT`.
-- [`workers/ocr/src/config.ts`](../../workers/ocr/src/config.ts): `OCR_TIMEOUTS`, `OCR_PROVIDERS`, `OCR_EXTRACTOR`, `OCR_RETRIES`, `OCR_CIRCUIT_BREAKER`, `OCR_PROCESSING`, `OCR_VALIDATION`.
+- [`workers/ocr/src/config.ts`](../../workers/ocr/src/config.ts): `OCR_TIMEOUTS`, `OCR_MODELS`, `OCR_EXTRACTOR`, `OCR_RETRIES`, `OCR_CIRCUIT_BREAKER`, `OCR_PROCESSING`, `OCR_VALIDATION`.
 - [`infra/lib/ocr-settings.ts`](../../infra/lib/ocr-settings.ts): `OCR_QUEUE` (visibility timeout = 6 × el timeout del worker), `OCR_CAPACITY`, `OCR_RECONCILE`, `OCR_SLO`.
 
 `assertOcrConfig()` comprueba que la configuración sea coherente (por ejemplo, la cadena de timeouts) y lo ejecutan el stack de CDK y su test; el worker usará `assertOcrWorkerConfig()` al arrancar. CDK deriva de estos archivos el timeout de la Lambda, el visibility timeout, `maxReceiveCount` y la concurrencia.
@@ -346,7 +346,7 @@ Pendiente de la fase 1: el camino síncrono todavía lee `ocr-policy.ts` y `limi
 | HEIC, orientación EXIF | Se convierte y orienta en el cliente; el worker valida los magic bytes |
 | OpenCV no detecta bordes | Se usa la foto original reducida |
 | La URL presignada caduca o la red es lenta | Se pide una nueva por página y se reintenta |
-| Se cierra la app a mitad de la subida | "Subida incompleta" al volver; si no se retoma, se limpia a las 24 h |
+| Se cierra la app a mitad de la subida | "Subida incompleta" al volver; a los 5 días avisa y, si no se retoma, se elimina a los 7 |
 | Editar o borrar mientras se lee | Solo lectura mientras se procesa; el borrado cancela, el worker comprueba que el ticket existe y descarta |
 | Evento duplicado o desordenado, Lambda interrumpida | Claim con lease + clave de idempotencia; el reconciliador recupera los leases vencidos |
 | Redrive de la DLQ con una versión vieja del extractor | `extractor_version` en la clave; se reprocesa con la versión actual |
@@ -389,7 +389,7 @@ Pasos manuales, una vez por ambiente. Los identificadores de cuenta y los ARN no
 
 1. Cuenta de AWS propia, con acceso por IAM Identity Center y permiso `AdministratorAccess` para quien hace el bootstrap (`PowerUserAccess` no puede crear los roles).
 2. `npx aws-cdk@latest bootstrap aws://<ACCOUNT_ID>/<REGION> --profile <PERFIL>`. Antes, comprobar la cuenta y el rol con `aws sts get-caller-identity`.
-3. Parámetros `SecureString` en `/listys/{env}/ocr/`: `gemini-api-key`, `openai-api-key` y `supabase-worker-key`.
+3. Parámetros `SecureString` en `/listys/{env}/ocr/`: `gemini-api-key`, `supabase-url` y `supabase-worker-key` (el worker los lee al arrancar; `openai-api-key` ya no se usa en esta iteración).
 4. Proveedor OIDC de GitHub y un rol por ambiente que solo confíe en su environment (`repo:<OWNER>/<REPO>:environment:<ENV>`) y pueda asumir `cdk-hnb659fds-*`. Los environments de GitHub en repositorios privados requieren un plan de pago; sin ellos, la confianza se limita por rama.
 5. Proveedor OIDC de Vercel; el rol de la app lo crea CDK.
 6. Variables en GitHub (`AWS_ROLE_ARN`, `AWS_REGION`) y en Vercel (`AWS_REGION`, `AWS_ROLE_ARN`, `OCR_RECEIPTS_BUCKET`, `OCR_READ_QUEUE_URL`; Preview limitado a la rama `staging`, y Production).
@@ -403,7 +403,7 @@ Pasos manuales, una vez por ambiente. Los identificadores de cuenta y los ARN no
 | 0 | Golden set (50–100 recibos reales anotados), script de evals, ADRs (unidad ticket, SQS frente a Step Functions, presigned POST, proveedores, presupuesto) y región confirmada | Precisión base por campo del camino actual medida |
 | 1 | Workspace pnpm (`infra/`, `workers/ocr/`); CDK con bucket, SQS, DLQ y Lambda en staging; migraciones aditivas; presigned POST + `uploads:complete`; worker con Gemini y `complete_ticket_extraction`; conectar `ocr-pipeline.ts` (3 fotos); **guard de edición solo en `COMPLETED`** con tests de ruta (409) | Un ticket de punta a punta en staging detrás del flag; las imágenes no pasan por Next.js; escritura atómica |
 | 2 | Claim con lease, idempotencia, reconciliador, partial batch, alarmas de DLQ y runbooks | Eventos duplicados no duplican resultados; un lease vencido se recupera; la DLQ alerta |
-| 3 | Router Gemini → OpenAI, circuit breaker, cuota por usuario, presupuesto global con reserva | Fallback probado con 429, 5xx y timeout; una prueba concurrente no excede el tope |
+| 3 | Router con cadena de modelos Gemini, circuit breaker, cuota por usuario, presupuesto global con reserva | Fallback probado con 429, 5xx y timeout; una prueba concurrente no excede el tope |
 | 4 | Cliente: jscanify, Web Worker, miniaturas ordenables, Realtime, estados y acciones de `NEEDS_REVIEW` | El usuario cierra la app y ve el resultado al volver; los controles se bloquean fuera de `COMPLETED` |
 | 5 | Shadow mode, evals en CI y rollout gradual en prod | Paridad o mejora frente al camino actual en el golden set |
 | 6 | Prueba de carga (k6) en staging; retirada del camino síncrono | μ > λ sostenido 30–60 min; SLO cumplidos con el proveedor caído o devolviendo 429 |
@@ -419,7 +419,7 @@ Pasos manuales, una vez por ambiente. Los identificadores de cuenta y los ARN no
 ## 19. Pendientes no bloqueantes
 
 - Confirmar la región del proyecto de Supabase (dashboard) antes de la fase 1.
-- Verificar los precios vigentes de Gemini y OpenAI y el modelo exacto de OpenAI (`gpt-4.1-mini` por defecto).
+- Verificar los precios vigentes de Gemini (en especial `gemini-3.5-flash`, que no aparece en la página de precios). Para volver a usar OpenAI hace falta una clave con créditos y un modelo vigente.
 - Ajustar los timeouts, la concurrencia, el umbral de confianza y los SLO con los evals y la prueba de carga.
 
 ## Referencias

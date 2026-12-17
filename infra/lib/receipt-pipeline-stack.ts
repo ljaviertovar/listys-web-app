@@ -52,7 +52,7 @@ export class ReceiptPipelineStack extends Stack {
 			removalPolicy: RemovalPolicy.RETAIN,
 			cors: [{ allowedMethods: [s3.HttpMethods.POST], allowedOrigins: [...settings.appOrigins], allowedHeaders: ['*'] }],
 			// No caducan las fotos por edad: S3 no distingue una carga abandonada de un recibo válido.
-			// La limpieza de cargas abandonadas queda pendiente de implementar en el reconciliador.
+			// El reconciliador borra las fotos de los recibos con subida abandonada 7 días (OCR_UPLOAD.abandonAfterMs).
 			lifecycleRules: [{ abortIncompleteMultipartUploadAfter: Duration.days(1) }],
 		})
 
@@ -84,6 +84,8 @@ export class ReceiptPipelineStack extends Stack {
 			reportBatchItemFailures: true,
 		}))
 		bucket.grantRead(worker, PHOTO_KEYS)
+		// El worker lee las fotos por el nombre del bucket; no es un secreto.
+		worker.addEnvironment('RECEIPTS_BUCKET', bucket.bucketName)
 
 		// Conecta la DLQ a su consumidor; por ahora su handler falla para conservar los mensajes.
 		const deadLetterConsumer = this.handler('DeadLetterConsumer', 'dlq-consumer', environment, {
@@ -98,6 +100,9 @@ export class ReceiptPipelineStack extends Stack {
 			memorySize: 256,
 		})
 		queue.grantSendMessages(reconciler)
+		// Solo borra fotos bajo tickets/; no necesita leerlas ni listarlas.
+		bucket.grantDelete(reconciler, PHOTO_KEYS)
+		reconciler.addEnvironment('RECEIPTS_BUCKET', bucket.bucketName)
 		reconciler.addEnvironment('QUEUE_URL', queue.queueUrl)
 		new scheduler.Schedule(this, 'ReconcileSchedule', {
 			schedule: scheduler.ScheduleExpression.rate(Duration.millis(OCR_RECONCILE.scheduleEveryMs)),

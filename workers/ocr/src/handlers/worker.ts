@@ -1,9 +1,56 @@
-import type { SQSEvent } from 'aws-lambda'
+import type { SQSBatchResponse, SQSEvent } from 'aws-lambda'
+
+import { createPageReader } from '../router/index.ts'
+import { createS3Storage } from '../ticket/s3-storage.ts'
+import { loadWorkerSecrets } from '../ticket/secrets.ts'
+import { createSupabaseDatabase } from '../ticket/supabase-database.ts'
+import { processTicket, type ProcessDependencies } from '../ticket/process-ticket.ts'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// Built once per Lambda instance so the circuit breakers remember what happened in the previous invocations.
+const readPage = createPageReader()
+let dependencies: Promise<ProcessDependencies> | null = null
+
+function loadDependencies(): Promise<ProcessDependencies> {
+	dependencies ??= (async () => {
+		const secrets = await loadWorkerSecrets()
+		const bucket = process.env.RECEIPTS_BUCKET
+		if (!bucket) throw new Error('RECEIPTS_BUCKET is not set')
+		// The AI SDK's Google provider reads its key from this variable.
+		process.env.GOOGLE_GENERATIVE_AI_API_KEY = secrets.geminiApiKey
+		return {
+			database: createSupabaseDatabase({ url: secrets.supabaseUrl, serviceKey: secrets.supabaseServiceKey }),
+			storage: createS3Storage(bucket),
+			readPage,
+		}
+	})().catch(error => {
+		dependencies = null
+		throw error
+	})
+	return dependencies
+}
 
 /**
- * Placeholder until task 5.5. It fails on purpose: a handler that returned normally would delete the message, and the
- * receipt would never be read. Failing sends it through the retries into the dead-letter queue, where it is kept.
+ * One message per receipt. A message that throws is reported as failed so SQS redelivers it (up to `maxReceiveCount`, then
+ * the dead-letter queue); every other outcome, including a receipt parked for budget, is acknowledged.
  */
-export async function handler(event: SQSEvent): Promise<never> {
-	throw new Error(`OCR worker is not implemented yet (${event.Records.length} message(s) left in the queue)`)
+export async function handler(event: SQSEvent): Promise<SQSBatchResponse> {
+	const failures: SQSBatchResponse['batchItemFailures'] = []
+	const deps = await loadDependencies()
+
+	for (const record of event.Records) {
+		try {
+			const ticketId = (JSON.parse(record.body) as { ticketId?: unknown }).ticketId
+			// A malformed message can never succeed; it goes to the dead-letter queue after its retries.
+			if (typeof ticketId !== 'string' || !UUID.test(ticketId)) throw new Error('Message has no valid ticketId')
+			const outcome = await processTicket(ticketId, deps)
+			console.log(JSON.stringify({ event: 'ticket_processed', ticket_id: ticketId, outcome }))
+		} catch (error) {
+			// The error message holds no receipt data: only statuses and names.
+			console.error(JSON.stringify({ event: 'ticket_failed', message_id: record.messageId, error: error instanceof Error ? error.message : 'unknown' }))
+			failures.push({ itemIdentifier: record.messageId })
+		}
+	}
+	return { batchItemFailures: failures }
 }

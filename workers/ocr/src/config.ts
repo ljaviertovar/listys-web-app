@@ -4,13 +4,14 @@
  */
 import { MINUTE, OCR_PAGES, SECOND } from '../../../src/lib/config/ocr-pipeline'
 
-export type OcrProviderName = 'gemini' | 'openai'
+// OpenAI is left out of this iteration: its fallback key has no credit and its small model is being retired.
+export type OcrProviderName = 'gemini'
 export type OcrFallbackReason = 'timeout' | 'rate_limited' | 'server_error' | 'invalid_output'
 
 // Each limit must leave room for the one inside it; the assert functions enforce the order.
 export const OCR_TIMEOUTS = {
-	providerAttemptMs: 30 * SECOND,
-	// Primary attempt + fallback attempt + parsing.
+	// Every attempt on one page, whichever models it ends up trying. The router stops asking when it is spent; each model
+	// has its own `attemptMs` in OCR_MODELS.
 	pageBudgetMs: 70 * SECOND,
 	// Leaves time to persist a terminal state after the page budget runs out.
 	workerMs: 120 * SECOND,
@@ -19,42 +20,68 @@ export const OCR_TIMEOUTS = {
 } as const
 
 /**
- * Providers in the order they are asked. Prices are USD per million tokens and feed the budget guard: check them
- * against the provider's live pricing page before production (Gemini's figure is an introductory rate).
+ * Models in the order they are asked for one page. The first is the primary; each next one is the fallback when the one
+ * before it times out, is rate limited, fails on the server or returns invalid output. Prices are USD per million tokens
+ * and feed the budget guard: check them against Google's pricing page before production.
+ *
+ * The order comes from reading the three test receipts with each model (`workers/ocr/evals/compare-models.ts`, 3 reads
+ * per receipt, no provider errors):
+ * - Hydrogen read every field right, including `YY/MM/DD` dates the others misread, in about 10 s with low thinking.
+ * - 3.8 Flash is next: valid JSON every time and the next most exact, about 7 s, half Hydrogen's cost. It misreads
+ *   the Metro date (10/11/2026 as day/month), a wrong date inside the last year that the consolidation cannot flag.
+ * - 3.5 Flash is last: it misread two Metro dates and put barcode-like digits in a product name twice.
+ * The Flash-Lite models are not in the chain: they misread `YY/MM/DD` dates every time (2011, 2012) and 3.1 returned
+ * broken JSON on two of the three receipts.
+ * A 503 or 429 answers in about a second, so the later models still get their turn inside the page budget when the
+ * first fail fast; after a timeout it usually does not, and SQS retries the receipt.
  */
-export const OCR_PROVIDERS = [
+export const OCR_MODELS = [
 	{
-		name: 'gemini',
-		model: 'gemini-3.5-flash',
+		provider: 'gemini',
+		model: 'gemini-4-hydrogen',
 		enabled: true,
+		attemptMs: 25 * SECOND,
 		thinkingLevel: 'low',
 		temperature: 0,
 		maxOutputTokens: 4_000,
-		imageDetail: 'high',
 		estimatedInputTokensPerPage: 3_000,
-		priceUsdPerMTokIn: 0.75,
-		priceUsdPerMTokOut: 3.75,
+		priceUsdPerMTokIn: 1.5,
+		priceUsdPerMTokOut: 7.5,
 	},
 	{
-		name: 'openai',
-		model: 'gpt-4.1-mini',
+		provider: 'gemini',
+		model: 'gemini-3.8-flash',
 		enabled: true,
-		thinkingLevel: null,
+		attemptMs: 30 * SECOND,
+		thinkingLevel: 'low',
 		temperature: 0,
 		maxOutputTokens: 4_000,
-		imageDetail: 'high',
 		estimatedInputTokensPerPage: 3_000,
-		priceUsdPerMTokIn: 0.4,
-		priceUsdPerMTokOut: 1.6,
+		// Half price until 2026-12-31; the standard rate is what the budget has to hold from January.
+		priceUsdPerMTokIn: 1.5,
+		priceUsdPerMTokOut: 7.5,
+	},
+	{
+		provider: 'gemini',
+		model: 'gemini-3.5-flash',
+		enabled: true,
+		attemptMs: 30 * SECOND,
+		thinkingLevel: 'low',
+		temperature: 0,
+		maxOutputTokens: 4_000,
+		estimatedInputTokensPerPage: 3_000,
+		// Not on Google's pricing page; assumed equal to the other 3.x Flash models until it is confirmed.
+		priceUsdPerMTokIn: 1.5,
+		priceUsdPerMTokOut: 7.5,
 	},
 ] as const satisfies readonly {
-	name: OcrProviderName
+	provider: OcrProviderName
 	model: string
 	enabled: boolean
+	attemptMs: number
 	thinkingLevel: 'low' | null
 	temperature: number
 	maxOutputTokens: number
-	imageDetail: 'high' | 'low'
 	estimatedInputTokensPerPage: number
 	priceUsdPerMTokIn: number
 	priceUsdPerMTokOut: number
@@ -83,6 +110,8 @@ export const OCR_CIRCUIT_BREAKER = {
 export const OCR_PROCESSING = {
 	pageParallelism: OCR_PAGES.max,
 	maxRequeuePerRun: 100,
+	// Abandoned uploads deleted per reconciler run; the rest wait for the next one.
+	maxCleanupPerRun: 50,
 } as const
 
 export const OCR_VALIDATION = {
@@ -96,11 +125,11 @@ export const OCR_VALIDATION = {
 	maxItemsPerTicket: 200,
 } as const
 
-/** Highest USD a single page can cost with a provider, reserved before calling it so concurrent reads never overspend. */
-export function worstCasePageCostUsd(provider: (typeof OCR_PROVIDERS)[number]): number {
+/** Highest USD a single page can cost with a model, reserved before calling it so concurrent reads never overspend. */
+export function worstCasePageCostUsd(model: (typeof OCR_MODELS)[number]): number {
 	return (
-		(provider.estimatedInputTokensPerPage * provider.priceUsdPerMTokIn +
-			provider.maxOutputTokens * provider.priceUsdPerMTokOut) /
+		(model.estimatedInputTokensPerPage * model.priceUsdPerMTokIn +
+			model.maxOutputTokens * model.priceUsdPerMTokOut) /
 		1_000_000
 	)
 }
@@ -109,10 +138,12 @@ export function worstCasePageCostUsd(provider: (typeof OCR_PROVIDERS)[number]): 
 export function assertOcrWorkerConfig(): void {
 	const problems: string[] = []
 	const t = OCR_TIMEOUTS
-	const enabled = OCR_PROVIDERS.filter(provider => provider.enabled)
+	const enabled = OCR_MODELS.filter(model => model.enabled)
 
-	if (enabled.length === 0) problems.push('at least one provider must be enabled')
-	if (t.providerAttemptMs * enabled.length > t.pageBudgetMs) problems.push('pageBudgetMs must fit one attempt per enabled provider')
+	if (enabled.length === 0) problems.push('at least one model must be enabled')
+	// Later fallbacks only run when the earlier ones fail fast, so the budget has to cover the primary and its first fallback.
+	const firstTwoAttemptsMs = enabled.slice(0, 2).reduce((sum, model) => sum + model.attemptMs, 0)
+	if (firstTwoAttemptsMs > t.pageBudgetMs) problems.push('pageBudgetMs must fit the primary model and its first fallback')
 	if (t.pageBudgetMs >= t.workerMs) problems.push('workerMs must exceed pageBudgetMs')
 	if (t.claimLeaseMs <= t.workerMs) problems.push('claimLeaseMs must exceed workerMs')
 	if (OCR_RETRIES.providerInlineRetries !== 0) problems.push('providerInlineRetries must stay 0: SQS owns retries')

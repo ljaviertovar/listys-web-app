@@ -49,17 +49,27 @@ Tras confirmar la subida, la lectura SHALL continuar aunque la persona cierre la
 
 ### Requirement: An interrupted upload can be resumed
 
-Un recibo cuya subida no se completó SHALL mostrarse como subida incompleta, con la opción de reintentar las fotos que faltan. Si no se completa en 24 horas, el recibo y sus fotos subidas SHALL eliminarse.
+Un recibo cuya subida no se completó SHALL mostrarse como subida incompleta, con la opción de reintentar las fotos que faltan. A los 5 días de haberse creado, la tarjeta del recibo SHALL avisar de que se eliminará en 48 horas si no se termina de subir. Si no se completa en 7 días, el recibo y sus fotos subidas SHALL eliminarse.
 
 #### Scenario: Resume after losing connection
 
 - **WHEN** la persona pierde la conexión tras subir una de tres fotos y vuelve a la app
 - **THEN** ve el recibo como subida incompleta y puede reintentar las dos fotos que faltan
 
+#### Scenario: Warning before deletion
+
+- **WHEN** un recibo lleva 5 días como subida incompleta
+- **THEN** su tarjeta muestra que se eliminará en 48 horas si no se termina de leer, y sigue permitiendo reintentar las fotos que faltan
+
 #### Scenario: Abandoned upload
 
-- **WHEN** un recibo lleva 24 horas como subida incompleta
+- **WHEN** un recibo lleva 7 días como subida incompleta
 - **THEN** el recibo y sus fotos se eliminan
+
+#### Scenario: Upload completed before the deadline
+
+- **WHEN** la persona completa la subida antes de que se cumplan los 7 días
+- **THEN** el recibo se lee con normalidad y no se elimina
 
 ### Requirement: Reading a receipt never duplicates its result
 
@@ -159,27 +169,27 @@ Un recibo SHALL marcarse como posible duplicado cuando una de sus fotos es idén
 - **WHEN** la persona sube de nuevo un recibo con la misma tienda, fecha y total que otro suyo
 - **THEN** el recibo se lee y se muestra como posible duplicado con la opción de borrarlo
 
-### Requirement: A failing provider falls back to another one
+### Requirement: A failing model falls back to the next one
 
-Cada página SHALL leerse primero con el proveedor primario. Si este agota su tiempo, está saturado, falla en el servidor o devuelve una respuesta inválida, la página SHALL leerse una vez con el proveedor de respaldo. Un archivo inválido o un error de credenciales MUST NOT provocar fallback.
+Cada página SHALL leerse primero con el modelo primario. Si este agota su tiempo, está saturado, falla en el servidor o devuelve una respuesta inválida, la página SHALL leerse una vez con el siguiente modelo de la cadena, y así hasta agotar el tiempo disponible para la página. Un archivo inválido o un error de credenciales MUST NOT provocar fallback.
 
-#### Scenario: Primary provider busy
+#### Scenario: Primary model busy
 
-- **WHEN** el proveedor primario responde que está saturado
-- **THEN** la página se lee con el proveedor de respaldo y el recibo se completa
+- **WHEN** el modelo primario responde que está saturado
+- **THEN** la página se lee con el siguiente modelo de la cadena y el recibo se completa
 
 #### Scenario: Invalid file
 
 - **WHEN** una foto almacenada no es una imagen válida
-- **THEN** el recibo falla sin llamar a ningún proveedor
+- **THEN** el recibo falla sin llamar a ningún modelo
 
 ### Requirement: Temporary failures are retried automatically before failing
 
 Si una lectura falla por una causa temporal, SHALL reintentarse automáticamente hasta 3 veces con espera creciente. Agotados esos reintentos, el recibo SHALL quedar fallido y la persona SHALL poder reintentar la lectura a mano hasta 3 veces. El equipo SHALL recibir una alerta.
 
-#### Scenario: Both providers down
+#### Scenario: Every model down
 
-- **WHEN** los dos proveedores fallan en los tres intentos automáticos
+- **WHEN** todos los modelos de la cadena fallan en los tres intentos automáticos
 - **THEN** el recibo queda fallido con un mensaje claro y la opción de reintentar
 
 #### Scenario: Manual retries used up

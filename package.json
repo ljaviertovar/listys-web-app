@@ -11,7 +11,7 @@
 		"lint": "eslint",
 		"test": "vitest",
 		"test:ci": "vitest run",
-		"test:critical": "vitest run src/actions src/app/api src/lib src/stores src/utils infra/lib",
+		"test:critical": "vitest run src/actions src/app/api src/lib src/stores src/utils infra/lib workers/ocr/src",
 		"check:native-props": "vitest run --config vitest.guards.config.ts",
 		"typecheck": "tsc --noEmit && pnpm --filter infra --filter ocr-worker typecheck",
 		"test:e2e:helpers": "vitest run --config vitest.e2e-helpers.config.ts",

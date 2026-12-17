@@ -3,8 +3,8 @@
 ## 1. Baseline and decisions
 
 - [ ] 1.1 Build a golden set of 50–100 real, annotated receipts (1, 2 and 3 photos; dates at the top and at the bottom; mixed number formats) under a git-ignored fixtures folder and an evals script that reports per-field accuracy, `needs_review` rate and cost per receipt; verify by running it against the current synchronous path and recording the baseline in `docs/architecture/receipt-scanning-pipeline.md`.
-- [ ] 1.2 Write the ADRs (ticket as the unit of work, SQS + Lambda over Step Functions, presigned POST, Gemini → OpenAI, per-user quota + global budget) in `docs/architecture/adr/`; verify each one names its context, alternatives and consequences.
-- [ ] 1.3 Confirm the Supabase project region, the OpenAI model and the current Gemini and OpenAI prices, and update `workers/ocr/src/config.ts` (and `src/lib/config/ocr-pipeline.ts` if a shared value changes); verify `assertOcrConfig()` still passes.
+- [ ] 1.2 Write the ADRs (ticket as the unit of work, SQS + Lambda over Step Functions, presigned POST, Gemini model chain (no OpenAI in this iteration), per-user quota + global budget) in `docs/architecture/adr/`; verify each one names its context, alternatives and consequences.
+- [ ] 1.3 Confirm the Supabase project region and the current Gemini prices (including `gemini-3.5-flash`, which Google does not list), and update `workers/ocr/src/config.ts` (and `src/lib/config/ocr-pipeline.ts` if a shared value changes); verify `assertOcrConfig()` still passes.
 - [x] 1.4 Trim the OCR configuration test (`infra/lib/tests/ocr-settings.test.ts`) to the timeout-chain invariant with a `// Protects:` line (SQS must not redeliver live work) and drop the cases that only read config values; verify `pnpm test:ci` passes.
 
 ## 2. Workspace and infrastructure
@@ -37,9 +37,9 @@
 - [ ] 5.1 Write per-role prompts (full, start, middle, end) in `_shared`, derived from `receiptMetadataInstructions`, asking every page for the date with its evidence, the ISO currency and "not a receipt / several receipts", with the user's country as a hint; bump `OCR_EXTRACTOR.promptVersion`; verify with the evals script on the golden set.
 - [ ] 5.2 Implement the dependency-free page consolidation and validation in `_shared`: store from start then end, date candidates with tie-break and needs-confirmation flag, totals from the last page, de-duplication at page borders, the sum-versus-total check, the order signal (total on a non-last page with none on the last), currency and confidence checks, and review reasons; verify with the evals script.
 - [ ] 5.3 Add one unit test for consolidation: border de-duplication keeps legitimate repeated lines and the sum-versus-total tolerance sends a missing middle photo to review. Protects: wrong money (totals).
-- [ ] 5.4 Implement the provider router with the AI SDK (Gemini, then OpenAI): one attempt each with `providerAttemptMs`, no inline retries, fallback only on timeout, 429, 5xx or invalid output, a per-instance circuit breaker, and token and cost recording in `extraction_attempts`; verify in staging by forcing a 429 on Gemini and seeing the receipt completed by OpenAI.
+- [ ] 5.4 Implement the model router with the AI SDK over the `OCR_MODELS` chain (Hydrogen first, then the Gemini fallbacks in order): one attempt per model with its `attemptMs`, stopping at `pageBudgetMs`, no inline retries, fallback only on timeout, 429, 5xx or invalid output, structured output with a schema that drops extra fields and long digit runs in product names, a per-instance circuit breaker, and token and cost recording in `extraction_attempts`; verify in staging by forcing a 429 on the primary model and seeing the receipt completed by the next one.
 - [ ] 5.5 Implement the worker handler: claim with lease → quota → budget reservation (`paused_budget` when it does not fit) → validate stored objects (magic bytes, size, sha256) → read pages → consolidate → `complete_ticket_extraction` → settle → ACK, with non-receipt failures not counting as manual retries and duplicate detection setting `possible_duplicate_of`; verify by running a 3-photo receipt end to end in staging.
-- [ ] 5.6 Implement the DLQ consumer (marks the receipt `failed` with an approved message) and the reconciler (requeues stale `queued`/`processing` receipts once, requeues `paused_budget` when there is room, cleans up abandoned uploads); verify in staging by stopping the worker mid-read and watching the reconciler finish the receipt.
+- [ ] 5.6 Implement the DLQ consumer (marks the receipt `failed` with an approved message) and the reconciler (deletes the photos and then the receipt of an upload left in `pending_upload` for 7 days, requeues stale `queued`/`processing` receipts once, requeues `paused_budget` when there is room, cleans up abandoned uploads); verify in staging by stopping the worker mid-read and watching the reconciler finish the receipt.
 - [ ] 5.7 Make `retry-ocr` requeue receipts on the new path (up to `userManualRetries`) and stop `expireTicketReads` from acting on them; verify that a failed receipt can be retried three times and then the retry is no longer offered.
 
 ## 6. Receipt screen
@@ -57,7 +57,7 @@
 
 ## 8. Trip receipt card
 
-- [ ] 8.1 Map `queued` and `paused_budget` to the blue reading card (with the "will be read automatically" text while waiting), `needs_review` to its reason plus "Open Receipt", and `pending_upload` to an upload retry; verify visually on a trip with Chrome DevTools.
+- [ ] 8.1 Map `queued` and `paused_budget` to the blue reading card (with the "will be read automatically" text while waiting), `needs_review` to its reason plus "Open Receipt", and `pending_upload` to an upload retry that, from day 5 after creation, also says the receipt will be deleted in 48 hours if the upload is not finished; verify visually on a trip with Chrome DevTools.
 
 ## 9. Observability and operations
 
