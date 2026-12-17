@@ -15,6 +15,7 @@ import { MAX_IMAGES_PER_TICKET, MAX_ITEMS_PER_BASE_LIST, MAX_TICKET_IMAGE_MB } f
 import { getTicketImageMime } from '@/lib/validations/ticket-image'
 import { safeOcrError, OCR_UNAVAILABLE_MESSAGE } from '@/lib/config/ocr-policy'
 import { expireTicketReads, requestTicketOcr } from './ticket-ocr'
+import { deletePhotos, signPhotoUrl } from '@/lib/server/services/receipt-storage'
 import { resolveListGroupId } from '@/lib/server/services/default-group.service'
 import { DUPLICATE_LIST_NAME_MESSAGE, findListByName } from '@/lib/server/services/find-list-by-name'
 import type { StoreRef } from '@/types/stores'
@@ -466,14 +467,24 @@ export async function deleteTicket(id: string) {
 
   const { data: ticket } = await supabase
     .from('tickets')
-    .select('image_path, image_paths')
+    .select('image_path, image_paths, image_storage')
     .eq('id', id)
     .eq('user_id', user.id)
     .single()
 
   const imagesToDelete: string[] = []
 
-  if (ticket && typeof ticket === 'object' && !('code' in ticket)) {
+  // Photos of the S3 pipeline: removed before the row so a failure leaves the receipt (and its photos) to try again.
+  if (ticket && ticket.image_storage === 's3') {
+    const { data: pages, error: pagesError } = await supabase.from('ticket_pages').select('storage_key').eq('ticket_id', id)
+    if (pagesError) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to delete this receipt. Please try again.')
+    try {
+      await deletePhotos((pages ?? []).map(page => page.storage_key))
+    } catch {
+      console.error('[tickets] Could not delete the receipt photos')
+      throw new ApiServiceError(503, ErrorCode.INTERNAL_ERROR, 'Unable to delete this receipt. Please try again.')
+    }
+  } else if (ticket && typeof ticket === 'object' && !('code' in ticket)) {
     if (Array.isArray((ticket as { image_paths?: string[] }).image_paths)) {
       imagesToDelete.push(...((ticket as { image_paths?: string[] }).image_paths ?? []))
     } else if ((ticket as { image_path?: string | null }).image_path) {
@@ -671,10 +682,18 @@ export async function assignTicketToGroup(ticketId: string, groupId: string) {
 
 export async function getTicketImageUrls(id: string) {
   const { supabase, user } = await createAuthenticatedClient()
-  const { data, error } = await supabase.from('tickets').select('image_path, image_paths')
+  const { data, error } = await supabase.from('tickets').select('image_path, image_paths, image_storage')
     .eq('id', id).eq('user_id', user.id).maybeSingle()
   if (error) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to load receipt photos.')
   if (!data) throw new ApiServiceError(404, ErrorCode.NOT_FOUND, 'Not found')
+
+  if (data.image_storage === 's3') {
+    const { data: pages, error: pagesError } = await supabase.from('ticket_pages').select('storage_key')
+      .eq('ticket_id', id).order('page_index', { ascending: true })
+    if (pagesError) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to load receipt photos.')
+    const urls = await Promise.all((pages ?? []).map(page => signPhotoUrl(page.storage_key).catch(() => null)))
+    return { urls: urls.filter((url): url is string => url !== null) }
+  }
 
   const paths = data.image_paths?.length ? data.image_paths : data.image_path ? [data.image_path] : []
   const signed = await Promise.all(paths.map(path => supabase.storage.from('tickets').createSignedUrl(path, 3600)))
