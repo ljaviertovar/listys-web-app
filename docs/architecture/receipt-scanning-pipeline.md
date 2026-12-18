@@ -320,7 +320,7 @@ flowchart TD
 
 Los valores están repartidos según quién los usa. Las importaciones van en un solo sentido (`infra` → `workers` → `src`):
 
-- [`src/lib/config/ocr-pipeline.ts`](../../src/lib/config/ocr-pipeline.ts): `OCR_PAGES`, `OCR_IMAGE`, `OCR_UPLOAD`, `OCR_BUDGET`, `OCR_ROLLOUT`.
+- [`src/lib/config/ocr-pipeline.ts`](../../src/lib/config/ocr-pipeline.ts): `OCR_PAGES`, `OCR_IMAGE`, `OCR_UPLOAD`, `OCR_BUDGET`.
 - [`workers/ocr/src/config.ts`](../../workers/ocr/src/config.ts): `OCR_TIMEOUTS`, `OCR_MODELS`, `OCR_EXTRACTOR`, `OCR_RETRIES`, `OCR_CIRCUIT_BREAKER`, `OCR_PROCESSING`, `OCR_VALIDATION`.
 - [`infra/lib/ocr-settings.ts`](../../infra/lib/ocr-settings.ts): `OCR_QUEUE` (visibility timeout = 6 × el timeout del worker), `OCR_CAPACITY`, `OCR_RECONCILE`, `OCR_SLO`.
 
@@ -356,11 +356,11 @@ Pendiente de la fase 1: el camino síncrono todavía lee `ocr-policy.ts` y `limi
 | Ráfaga de conexiones a Postgres | Pooler en modo transacción y concurrencia acotada |
 | Borrado de cuenta | Cascada a tickets, páginas, intentos y objetos S3 |
 
-## 16. Migración y rollout
+## 16. Publicación y retirada
 
-1. **Feature flag** `OCR_ROLLOUT.mode`: `off` → `shadow` → `on`, con `percent` para el rollout gradual por usuario.
-2. **Shadow mode:** el pipeline nuevo procesa una copia en paralelo al camino síncrono, guarda el resultado aparte y compara (precisión por campo, latencia, coste) sin mostrarlo al usuario.
-3. **Rollout:** 10 % → 50 % → 100 % de los usuarios, vigilando los SLO y la tasa de `NEEDS_REVIEW`.
+1. **Sin feature flag ni rollout gradual.** El flujo nuevo se prueba de punta a punta en staging y, cuando todo funciona, se publica de una vez a producción con el merge de `staging` a `main`.
+2. **Qué se vigila al publicar:** los SLO, la tasa de `NEEDS_REVIEW` y el gasto del mes frente al presupuesto.
+3. **Reversión:** revertir el merge. Los recibos ya encolados terminan por la cola y las migraciones aditivas no se deshacen.
 4. **Retirada:** se retiran el multipart de `POST /api/v1/tickets`, el camino síncrono de `requestTicketOcr` y las Edge Functions `process-ticket-ocr*`. Las fotos existentes siguen en Supabase Storage (`image_storage = 'supabase'`).
 
 ### Ambientes y ramas
@@ -374,7 +374,6 @@ Un solo repositorio. La rama decide a dónde se despliega y cada ambiente tiene 
 | Infra y Lambdas | no se despliegan | GitHub Actions al hacer push | GitHub Actions al hacer merge |
 | AWS | no aplica | cuenta, parámetros y roles propios | cuenta, parámetros y roles propios |
 | Supabase | local | proyecto alojado propio | proyecto actual |
-| Rollout | no aplica | por variable de entorno | por variable de entorno, `off` por defecto |
 
 - Flujo: rama de trabajo → `staging` (probar) → `main` (publicar).
 - Supabase local sirve para desarrollar. No sirve como staging: ni las Lambdas ni Vercel pueden llegar a él.
@@ -401,11 +400,11 @@ Pasos manuales, una vez por ambiente. Los identificadores de cuenta y los ARN no
 | Fase | Trabajo | Criterio de aceptación |
 |---|---|---|
 | 0 | Golden set (50–100 recibos reales anotados), script de evals, ADRs (unidad ticket, SQS frente a Step Functions, presigned POST, proveedores, presupuesto) y región confirmada | Precisión base por campo del camino actual medida |
-| 1 | Workspace pnpm (`infra/`, `workers/ocr/`); CDK con bucket, SQS, DLQ y Lambda en staging; migraciones aditivas; presigned POST + `uploads:complete`; worker con Gemini y `complete_ticket_extraction`; conectar `ocr-pipeline.ts` (3 fotos); **guard de edición solo en `COMPLETED`** con tests de ruta (409) | Un ticket de punta a punta en staging detrás del flag; las imágenes no pasan por Next.js; escritura atómica |
+| 1 | Workspace pnpm (`infra/`, `workers/ocr/`); CDK con bucket, SQS, DLQ y Lambda en staging; migraciones aditivas; presigned POST + `uploads:complete`; worker con Gemini y `complete_ticket_extraction`; conectar `ocr-pipeline.ts` (3 fotos); **guard de edición solo en `COMPLETED`** con tests de ruta (409) | Un ticket de punta a punta en staging; las imágenes no pasan por Next.js; escritura atómica |
 | 2 | Claim con lease, idempotencia, reconciliador, partial batch, alarmas de DLQ y runbooks | Eventos duplicados no duplican resultados; un lease vencido se recupera; la DLQ alerta |
 | 3 | Router con cadena de modelos Gemini, circuit breaker, cuota por usuario, presupuesto global con reserva | Fallback probado con 429, 5xx y timeout; una prueba concurrente no excede el tope |
 | 4 | Cliente: jscanify, Web Worker, miniaturas ordenables, Realtime, estados y acciones de `NEEDS_REVIEW` | El usuario cierra la app y ve el resultado al volver; los controles se bloquean fuera de `COMPLETED` |
-| 5 | Shadow mode, evals en CI y rollout gradual en prod | Paridad o mejora frente al camino actual en el golden set |
+| 5 | Evals en CI y publicación a producción (merge de `staging` a `main`) | Paridad o mejora frente al camino actual en el golden set, medida en staging |
 | 6 | Prueba de carga (k6) en staging; retirada del camino síncrono | μ > λ sostenido 30–60 min; SLO cumplidos con el proveedor caído o devolviendo 429 |
 
 ## 18. Verificación

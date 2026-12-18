@@ -14,7 +14,6 @@ const DAY = 24 * HOUR
 const MB = 1024 * 1024
 
 export type OcrPageRole = 'full' | 'start' | 'middle' | 'end'
-export type OcrRolloutMode = 'off' | 'shadow' | 'on'
 
 // One receipt per ticket; the position of a photo, not its content, decides which part of the receipt it shows.
 export const OCR_PAGES = {
@@ -48,17 +47,11 @@ export const OCR_BUDGET = {
 	alertThresholds: [0.5, 0.8, 1],
 } as const
 
-export const OCR_ROLLOUT = {
-	mode: 'off',
-	percent: 0,
-} as const satisfies { mode: OcrRolloutMode; percent: number }
-
 export function assertOcrPipelineConfig(): void {
 	const problems: string[] = []
 
 	if (OCR_UPLOAD.warnAfterMs >= OCR_UPLOAD.abandonAfterMs) problems.push('warnAfterMs must be earlier than abandonAfterMs')
 
-	if (OCR_ROLLOUT.percent < 0 || OCR_ROLLOUT.percent > 100) problems.push('rollout percent must be between 0 and 100')
 	for (const [count, roles] of Object.entries(OCR_PAGES.rolesByCount)) {
 		if (roles.length !== Number(count)) problems.push(`rolesByCount[${count}] must list ${count} roles`)
 	}

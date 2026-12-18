@@ -1,20 +1,11 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 
 import { createAuthenticatedClient } from '@/lib/api/auth'
 import { ApiServiceError, ErrorCode } from '@/lib/api/http'
 import { parseWithSchema } from '@/lib/api/zod'
-import { OCR_IMAGE, OCR_PAGES, OCR_ROLLOUT, OCR_UPLOAD, type OcrRolloutMode } from '@/lib/config/ocr-pipeline'
+import { OCR_IMAGE, OCR_PAGES, OCR_UPLOAD } from '@/lib/config/ocr-pipeline'
 import { createReceiptUploadSchema } from '@/lib/validations/receipt-upload'
 import { createPagePost, enqueueRead, headPage, sha256HexToBase64 } from '@/lib/server/services/receipt-storage'
-
-/** Whether this person reads receipts through the S3 pipeline. Stable per person, so a rollout never flips them back and forth. */
-export function isInReceiptPipelineRollout(userId: string): boolean {
-  const mode = OCR_ROLLOUT.mode as OcrRolloutMode
-  // `shadow` runs a copy beside the synchronous path later (rollout step); it never serves the person's own upload.
-  if (mode !== 'on') return false
-  const bucket = createHash('sha256').update(userId).digest().readUInt32BE(0) % 100
-  return bucket < OCR_ROLLOUT.percent
-}
 
 const NOT_AVAILABLE = () => new ApiServiceError(404, ErrorCode.NOT_FOUND, 'Not found')
 
@@ -24,9 +15,6 @@ const NOT_AVAILABLE = () => new ApiServiceError(404, ErrorCode.NOT_FOUND, 'Not f
  */
 export async function createReceiptUpload(input: unknown) {
   const { supabase, user } = await createAuthenticatedClient()
-  // A person outside the rollout gets the same answer as a route that does not exist.
-  if (!isInReceiptPipelineRollout(user.id)) throw NOT_AVAILABLE()
-
   const fields = parseWithSchema(createReceiptUploadSchema, input)
 
   // Checked before anything is created; a trip or group that is missing and one that belongs to someone else look the same.
