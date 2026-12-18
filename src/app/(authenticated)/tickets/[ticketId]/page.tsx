@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { PageContainer } from '@/components/app'
 import {
 	ReceiptTicketHeader,
+	TicketIncompleteUpload,
 	TicketReview,
 	TicketSpendingCard,
 	TicketStatusChip,
@@ -67,11 +68,18 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 		store,
 		store_suggestion: storeSuggestion,
 	} = ticket as TicketRow
-	const imagePaths: string[] =
-		storedPaths && storedPaths.length > 0 ? storedPaths : ticket.image_path ? [ticket.image_path] : []
+	const receiptStatus = toTicketStatus(ticket.ocr_status, ticketItems.length)
+	// Photos that never arrived have nothing to show; the screen for an incomplete upload asks for them again.
+	const isIncomplete = receiptStatus === 'incomplete'
+	const imagePaths: string[] = isIncomplete
+		? []
+		: storedPaths && storedPaths.length > 0
+			? storedPaths
+			: ticket.image_path
+				? [ticket.image_path]
+				: []
 	// The same name the receipt carries on its card in the list, in every state of the receipt.
 	const receiptName = getReceiptName(ticket)
-	const receiptStatus = toTicketStatus(ticket.ocr_status, ticketItems.length)
 	const isReadReceipt = receiptStatus === 'completed'
 	// A read that failed and a read that found no lines share one screen: the receipt gave nothing to review.
 	const isUnreadable = receiptStatus === 'failed'
@@ -88,7 +96,9 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 				]
 			: isUnreadable
 				? [`${imagePaths.length} ${imagePaths.length === 1 ? 'photo' : 'photos'}`]
-				: []
+				: isIncomplete
+					? [`${ticket.page_count ?? 0} ${ticket.page_count === 1 ? 'photo' : 'photos'}`]
+					: []
 
 	return (
 		<>
@@ -123,7 +133,7 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 					receiptDate={uploadedAt ? formatDate(uploadedAt) : null}
 					attachedSession={ticket.shopping_session ?? null}
 					before={
-						!isUnreadable && isStandaloneReceipt(ticket) ? (
+						!isUnreadable && !isIncomplete && isStandaloneReceipt(ticket) ? (
 							<TicketSpendingCard
 								ticketId={ticketId}
 								included={ticket.include_in_spending === true}
@@ -132,7 +142,9 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 						) : null
 					}
 					unreadable={
-						isUnreadable ? (
+						isIncomplete ? (
+							<TicketIncompleteUpload ticketId={ticketId} createdAt={ticket.created_at} />
+						) : isUnreadable ? (
 							<TicketUnreadableState
 								ocrError={ocrError}
 								ticketId={ticketId}
@@ -162,7 +174,7 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 						) : null
 					}
 				>
-					{isUnreadable ? null : (
+					{isUnreadable || isIncomplete ? null : (
 						<TicketSummaryCard
 							ticket={{ ...ticket, ocr_status: receiptStatus }}
 							itemsCount={extractedItemsCount}

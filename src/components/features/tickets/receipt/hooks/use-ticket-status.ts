@@ -26,7 +26,8 @@ export function useTicketStatus({ ticketId, initialStatus, onTerminal }: UseTick
 
 	useEffect(() => {
 		// If the server already sent a terminal status, no need to poll
-		if (initialStatus === 'completed' || initialStatus === 'failed') return
+		// An incomplete upload waits for the person, not for the reader: nothing changes until they add the photos.
+		if (initialStatus === 'completed' || initialStatus === 'failed' || initialStatus === 'incomplete') return
 		if (!ticketId) return
 		hasRefreshed.current = false
 

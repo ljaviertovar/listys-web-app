@@ -62,7 +62,7 @@ export function TicketCard({
 		onTerminal: () => router.refresh(),
 	})
 	// Only a receipt that has finished (or failed) has details worth a labelled link.
-	const showDetails = ticketStatus === 'completed' || ticketStatus === 'failed'
+	const showDetails = ticketStatus === 'completed' || ticketStatus === 'failed' || ticketStatus === 'incomplete'
 	const needsStore = ticketStatus === 'completed' && !storeConfirmed
 
 	return (
@@ -124,6 +124,17 @@ export function TicketCard({
 								aria-hidden='true'
 							/>
 							Couldn’t read this receipt
+						</span>
+					) : null}
+					{ticketStatus === 'incomplete' ? (
+						<span className='flex items-center gap-2 text-xs text-feedback-warning'>
+							<HugeiconsIcon
+								icon={Alert02Icon}
+								strokeWidth={1.8}
+								className='size-3.5'
+								aria-hidden='true'
+							/>
+							Some photos didn’t upload
 						</span>
 					) : null}
 					{ticketStatus === 'completed' ? (
