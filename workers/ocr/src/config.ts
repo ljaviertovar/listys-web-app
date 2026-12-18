@@ -99,7 +99,6 @@ export const OCR_RETRIES = {
 	providerInlineRetries: 0,
 	backoffMs: [30 * SECOND, 2 * MINUTE, 5 * MINUTE],
 	qualityRetries: 1,
-	userManualRetries: 3,
 } as const satisfies { fallbackOn: readonly OcrFallbackReason[]; [key: string]: unknown }
 
 export const OCR_CIRCUIT_BREAKER = {

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { createAuthenticatedClient } from '@/lib/api/auth'
 import { ApiServiceError, ErrorCode } from '@/lib/api/http'
 import { parseWithSchema } from '@/lib/api/zod'
-import { OCR_IMAGE, OCR_PAGES, OCR_UPLOAD } from '@/lib/config/ocr-pipeline'
+import { OCR_IMAGE, OCR_PAGES, OCR_UPLOAD, OCR_USER_RETRIES } from '@/lib/config/ocr-pipeline'
 import { createReceiptUploadSchema } from '@/lib/validations/receipt-upload'
 import { createPagePost, enqueueRead, headPage, sha256HexToBase64 } from '@/lib/server/services/receipt-storage'
 
@@ -201,4 +201,54 @@ export async function refreshReceiptUpload(ticketId: string) {
     console.error('[receipt-upload] Could not prepare the photo uploads')
     throw new ApiServiceError(503, ErrorCode.INTERNAL_ERROR, 'Unable to prepare the upload. Please try again.')
   }
+}
+
+/**
+ * Sends a failed receipt back to the queue. The person gets `OCR_USER_RETRIES.max` of these; each one raises `ocr_attempts`,
+ * which makes the worker treat it as a new attempt (new quota charge, new budget reservation). A receipt that is not `failed`
+ * is being read or already has a result, so there is nothing to retry.
+ */
+export async function retryReceiptRead(ticketId: string) {
+  const { supabase, user } = await createAuthenticatedClient()
+
+  const { data: ticket, error } = await supabase
+    .from('tickets')
+    .select('id, ocr_status, image_storage, ocr_attempts')
+    .eq('id', ticketId)
+    .eq('user_id', user.id)
+    .maybeSingle()
+  if (error) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to check this receipt.')
+  if (!ticket || ticket.image_storage !== 's3') throw NOT_AVAILABLE()
+
+  if (ticket.ocr_status !== 'failed') {
+    throw new ApiServiceError(409, ErrorCode.CONFLICT, 'This receipt is not waiting for a retry. Please refresh its status.')
+  }
+  const attempts = ticket.ocr_attempts ?? 0
+  if (attempts >= OCR_USER_RETRIES.max) {
+    throw new ApiServiceError(409, ErrorCode.LIMIT_EXCEEDED, 'This receipt cannot be read again. Add its photos as a new receipt.')
+  }
+
+  // Both conditions repeat what was read: two taps at once cannot spend one retry twice or queue the receipt twice.
+  const { data: queued, error: queueError } = await supabase
+    .from('tickets')
+    .update({ ocr_status: 'queued', ocr_attempts: attempts + 1, ocr_error: null, claimed_until: null })
+    .eq('id', ticket.id)
+    .eq('user_id', user.id)
+    .eq('ocr_status', 'failed')
+    .eq('ocr_attempts', attempts)
+    .select('id')
+    .maybeSingle()
+  if (queueError) throw new ApiServiceError(503, ErrorCode.INTERNAL_ERROR, 'Unable to start reading this receipt. Please try again.')
+  if (!queued) throw new ApiServiceError(409, ErrorCode.CONFLICT, 'This receipt is already being read. Please refresh its status.')
+
+  try {
+    await enqueueRead(ticket.id)
+  } catch {
+    // The retry was not used if nothing was queued; if this also fails the reconciler re-sends the stale queued receipt.
+    await supabase.from('tickets').update({ ocr_status: 'failed', ocr_attempts: attempts }).eq('id', ticket.id).eq('user_id', user.id).eq('ocr_status', 'queued')
+    console.error('[receipt-upload] Could not queue the receipt for a retry')
+    throw new ApiServiceError(503, ErrorCode.INTERNAL_ERROR, 'Unable to start reading this receipt. Please try again.')
+  }
+
+  return { success: true }
 }

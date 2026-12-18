@@ -320,7 +320,7 @@ flowchart TD
 
 Los valores están repartidos según quién los usa. Las importaciones van en un solo sentido (`infra` → `workers` → `src`):
 
-- [`src/lib/config/ocr-pipeline.ts`](../../src/lib/config/ocr-pipeline.ts): `OCR_PAGES`, `OCR_IMAGE`, `OCR_UPLOAD`, `OCR_BUDGET`.
+- [`src/lib/config/ocr-pipeline.ts`](../../src/lib/config/ocr-pipeline.ts): `OCR_PAGES`, `OCR_IMAGE`, `OCR_UPLOAD`, `OCR_USER_RETRIES`, `OCR_BUDGET`.
 - [`workers/ocr/src/config.ts`](../../workers/ocr/src/config.ts): `OCR_TIMEOUTS`, `OCR_MODELS`, `OCR_EXTRACTOR`, `OCR_RETRIES`, `OCR_CIRCUIT_BREAKER`, `OCR_PROCESSING`, `OCR_VALIDATION`.
 - [`infra/lib/ocr-settings.ts`](../../infra/lib/ocr-settings.ts): `OCR_QUEUE` (visibility timeout = 6 × el timeout del worker), `OCR_CAPACITY`, `OCR_RECONCILE`, `OCR_SLO`.
 
