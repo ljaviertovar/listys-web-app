@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { ActiveSessionBar, AppSidebar, Header, MobileTabBar, TripNavigationProvider } from '@/components/app'
+import { SessionRedirect } from '@/components/features/auth'
 
 import { createClient } from '@/lib/supabase/server'
 import { TripSyncProvider } from '@/components/features/shopping-sessions/trip-sync-provider'
@@ -23,6 +24,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
 
 	return (
 		<TripSyncProvider key={user.sub} userId={user.sub}>
+		<SessionRedirect />
 		<TripNavigationProvider>
 			<SidebarProvider
 				defaultOpen={defaultOpen}

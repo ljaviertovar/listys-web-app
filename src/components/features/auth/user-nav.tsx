@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
 import { ArrowDown01Icon, Logout01Icon } from '@hugeicons/core-free-icons'
 
@@ -52,14 +52,12 @@ function RowTile({ icon, className }: { icon: IconSvgElement; className: string 
 
 export function UserNav({ user }: Props) {
 	const [open, setOpen] = useState(false)
-	const router = useRouter()
 
 	const handleSignOut = async () => {
 		setOpen(false)
 		const supabase = createClient()
-		await supabase.auth.signOut()
-		router.push('/auth/signin')
-		router.refresh()
+		const { error } = await supabase.auth.signOut()
+		if (error) toast.error('Couldn’t sign out. Try again.')
 	}
 
 	const { name: displayName, initials, avatarUrl } = summarizeUser(user)
