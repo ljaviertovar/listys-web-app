@@ -1,4 +1,4 @@
-export type TicketStatus = 'pending' | 'processing' | 'completed' | 'failed'
+export type TicketStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'incomplete'
 
 interface TicketStatusMeta {
 	label: string
@@ -11,11 +11,14 @@ export const TICKET_STATUS_META: Record<TicketStatus, TicketStatusMeta> = {
 	processing: { label: 'Reading', variant: 'processing' },
 	completed: { label: 'Processed', variant: 'completed' },
 	failed: { label: 'Failed', variant: 'failed' },
+	// A receipt whose photos did not all arrive (`pending_upload`): nothing is read until the missing ones go up.
+	incomplete: { label: 'Upload incomplete', variant: 'pending' },
 }
 
 /** The database column is nullable and free text, so anything unknown reads as not started. */
 export function toTicketStatus(raw: string | null | undefined, itemCount?: number | null): TicketStatus {
 	if (raw === 'completed' && itemCount === 0) return 'failed'
+	if (raw === 'pending_upload') return 'incomplete'
 	return raw === 'processing' || raw === 'completed' || raw === 'failed' ? raw : 'pending'
 }
 

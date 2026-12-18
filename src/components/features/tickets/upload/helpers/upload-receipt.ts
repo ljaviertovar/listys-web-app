@@ -56,3 +56,45 @@ export async function uploadReceipt(files: readonly File[], shoppingSessionId?: 
 	}
 	throw new ReceiptUploadError('Some photos did not go up. Check your connection and try again.')
 }
+
+/** S3 checks the upload against the checksum in base64; the page keeps it in hex. */
+function hexToBase64(hex: string): string {
+	return btoa(String.fromCharCode(...(hex.match(/../g) ?? []).map(pair => parseInt(pair, 16))))
+}
+
+/**
+ * Finishes a receipt whose upload stopped halfway, usually after the app was closed: the photos are not kept anywhere on the
+ * device, so the person chooses them again. Each one is matched to a missing page by its checksum, because S3 only accepts
+ * the exact photo that was declared. Returns how many pages are still missing afterwards (0 means the receipt is queued).
+ */
+export async function resumeReceiptUpload(ticketId: string, files: readonly File[]): Promise<number> {
+	const photos = await preparePhotos(files).catch(() => {
+		throw new ReceiptUploadError('We couldn’t prepare one of your photos. Try a different photo.')
+	})
+	const byChecksum = new Map(photos.map(photo => [hexToBase64(photo.sha256), photo]))
+
+	const renewed = await refreshReceiptUpload(ticketId)
+	if (!renewed.data) {
+		if (renewed.status === 409) throw new ReceiptUploadError('This receipt is already being read.')
+		if (renewed.status === 404) throw new ReceiptUploadError('This receipt is no longer available.')
+		throw new ReceiptUploadError('We couldn’t continue the upload. Check your connection and try again.')
+	}
+
+	const missing = renewed.data.uploads
+	const matches = missing.flatMap(link => {
+		const photo = byChecksum.get(link.fields['x-amz-checksum-sha256'])
+		return photo ? [{ link, photo }] : []
+	})
+	if (missing.length > 0 && matches.length === 0) {
+		throw new ReceiptUploadError('Those photos aren’t the ones missing from this receipt. Choose the photos you took for it.')
+	}
+
+	await Promise.allSettled(matches.map(({ link, photo }) => sendToS3(link, photo)))
+
+	const done = await completeReceiptUpload(ticketId)
+	if (!done.error) return 0
+	if (done.status !== 409) throw new ReceiptUploadError('We couldn’t finish the upload. Check your connection and try again.')
+	// Asks again, to count what is still missing after this round.
+	const left = await refreshReceiptUpload(ticketId)
+	return left.data ? left.data.uploads.length : missing.length - matches.length
+}
