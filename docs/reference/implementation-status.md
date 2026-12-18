@@ -133,7 +133,10 @@ Evidence: [`sharing service`](../../src/lib/server/services/sharing.service.ts),
 
 ## Routes and receipt processing
 
-Public pages: `/`, `/auth/signin`, `/auth/signup`; `/auth/callback` handles Auth callbacks.
+Public pages include `/`, `/auth/signin` and `/auth/signup`. With Supabase email confirmation enabled, password
+signup prompts the user to check their inbox and open the link in the browser where they registered. Configure
+Supabase Auth to allow the app's `/auth/callback` redirect URL. The callback opens the requested app page after
+establishing a session and returns to sign-in with an actionable error when the exchange fails.
 Protected pages: `/dashboard`, `/shopping-lists` (`/shopping-lists/{groupId}/lists` redirects to it),
 `/base-lists/{baseListId}/edit`, `/shopping/{runId}`, `/trips` (`/shopping-history` and `/shopping-history/{groupId}` redirect to it),
 `/tickets`, `/tickets/{ticketId}`, `/stores`, `/stores/{storeId}`, `/settings/profile`, and `/settings/account`.

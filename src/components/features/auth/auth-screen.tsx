@@ -12,7 +12,7 @@ const WORDMARK_CLASS_NAME = 'font-brand text-[22px] leading-none font-semibold t
  * A whole sign-in or sign-up screen. Phone: the photo header with the form on a sheet of receipt paper that rises over it, torn
  * along a perforation. From `lg`: the form on a paper panel beside the photo panel. The form is rendered once and the layout moves around it.
  */
-export function AuthScreen({ mode, next }: { mode: AuthMode; next?: string }) {
+export function AuthScreen({ mode, next, callbackFailed }: { mode: AuthMode; next?: string; callbackFailed?: boolean }) {
 	return (
 		<main
 			data-testid='auth-screen'
@@ -36,6 +36,7 @@ export function AuthScreen({ mode, next }: { mode: AuthMode; next?: string }) {
 						<AuthForm
 							mode={mode}
 							next={next}
+							callbackFailed={callbackFailed}
 						/>
 					</div>
 				</div>

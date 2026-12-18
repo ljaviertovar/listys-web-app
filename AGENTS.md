@@ -429,6 +429,12 @@ The full structure and rules are defined in [docs/architecture/project-structure
 
 ## Testing Expectations
 
+- **QA sign-in.** Whenever a manual app flow or an automated test needs to sign in with the designated QA account, use
+  `QA_USER_EMAIL` and `QA_USER_PASS` from the developer's ignored local `.env`. Use them only against a test environment
+  where that QA account exists. Keep the values out of source, fixtures, logs and screenshots. Automated E2E runs still
+  use loopback Supabase configured through `E2E_SUPABASE_*`. Tests that exercise registration or isolation between
+  users use their own fixtures. See the [verification guide](docs/contributing/CONTRIBUTING.md#qa-account).
+
 - **Test gate.** Write a test only if a bug in the code under test would, in production, do at least one of:
   1. lose, corrupt or leak user data (RLS, ownership, input validation at an API boundary, uploads);
   2. produce a wrong amount of money (prices, totals, spending, receipt/trip reconciliation);
