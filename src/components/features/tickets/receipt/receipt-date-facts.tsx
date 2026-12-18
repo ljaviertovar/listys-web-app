@@ -10,10 +10,12 @@ const printedDayWithYear = new Intl.DateTimeFormat('en-GB', { ...withYear, timeZ
 export function ReceiptDateFacts({
 	uploadedAt,
 	purchaseDate,
+	showPurchaseDate = true,
 	testId,
 }: {
 	uploadedAt: string | null
 	purchaseDate: string | null
+	showPurchaseDate?: boolean
 	testId: string
 }) {
 	const timeZone = useBrowserTimeZone()
@@ -36,27 +38,31 @@ export function ReceiptDateFacts({
 				<span className='whitespace-nowrap'>
 					Uploaded{' '}
 					<time className='font-mono' dateTime={uploadedAt}>
-						{uploadedDate}, {uploadedTime}
+						{uploadedDate}{showPurchaseDate ? ', ' : ' · '}{uploadedTime}
 					</time>
 				</span>
 			) : (
 				'Upload date unknown'
 			)}
-			<span aria-hidden='true'> · </span>
-			<span className='whitespace-nowrap'>
-				Purchase date{' '}
-				{purchaseDate ? (
-					<time className='font-mono' dateTime={purchaseDate}>
-						{printedDateFormat.format(new Date(`${purchaseDate}T00:00:00Z`))}
-					</time>
-				) : uploadedDate ? (
-					<>
-						<span className='font-mono'>{uploadedDate}</span> (upload date)
-					</>
-				) : (
-					'unknown'
-				)}
-			</span>
+			{showPurchaseDate ? (
+				<>
+					<span aria-hidden='true'> · </span>
+					<span className='whitespace-nowrap'>
+						Purchase date{' '}
+						{purchaseDate ? (
+							<time className='font-mono' dateTime={purchaseDate}>
+								{printedDateFormat.format(new Date(`${purchaseDate}T00:00:00Z`))}
+							</time>
+						) : uploadedDate ? (
+							<>
+								<span className='font-mono'>{uploadedDate}</span> (upload date)
+							</>
+						) : (
+							'unknown'
+						)}
+					</span>
+				</>
+			) : null}
 		</span>
 	)
 }

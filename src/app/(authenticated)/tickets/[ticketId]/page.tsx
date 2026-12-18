@@ -1,11 +1,8 @@
 import { notFound, redirect } from 'next/navigation'
 
-import { PageContainer } from '@/components/app'
 import {
-	ReceiptTicketHeader,
 	TicketReview,
 	TicketSpendingCard,
-	TicketStatusChip,
 	TicketStoreCard,
 	TicketSummaryCard,
 	TicketUnreadableState,
@@ -91,87 +88,81 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 				: []
 
 	return (
-		<>
-			<ReceiptTicketHeader
-				title={receiptName}
-				back={{ href: '/tickets', label: 'Back to Receipts' }}
-				status={<TicketStatusChip status={receiptStatus} />}
-				dates={
+		<TicketReview
+			ticketId={ticketId}
+			title={receiptName}
+			imagePaths={imagePaths}
+			items={ticketItems}
+			status={receiptStatus}
+			ocrError={
+				receiptStatus === 'failed' && ticket.ocr_status === 'completed'
+					? 'We couldn’t read any items. Try again, or upload a clearer photo.'
+					: ocrError
+			}
+			storeConfirmed={!!store}
+			receiptDate={uploadedAt ? formatDate(uploadedAt) : null}
+			attachedSession={ticket.shopping_session ?? null}
+			metadata={{
+				dates: (
 					<ReceiptDateFacts
 						uploadedAt={ticket.created_at}
 						purchaseDate={ticket.purchase_date ?? null}
-						testId='receipt-detail-dates'
+						showPurchaseDate={!isReadReceipt}
+							testId='receipt-detail-dates'
 					/>
-				}
-				facts={headerFacts}
-				total={isReadReceipt && typeof ticket.total_amount === 'number' ? formatCurrency(ticket.total_amount) : null}
-				ticket={!isUnreadable}
-			/>
-			<PageContainer>
-				<TicketReview
-					ticketId={ticketId}
-					title={receiptName}
-					imagePaths={imagePaths}
-					items={ticketItems}
-					status={receiptStatus}
-					ocrError={
-						receiptStatus === 'failed' && ticket.ocr_status === 'completed'
-							? 'We couldn’t read any items. Try again, or upload a clearer photo.'
-							: ocrError
-					}
-					storeConfirmed={!!store}
-					receiptDate={uploadedAt ? formatDate(uploadedAt) : null}
-					attachedSession={ticket.shopping_session ?? null}
-					before={
-						!isUnreadable && isStandaloneReceipt(ticket) ? (
-							<TicketSpendingCard
-								ticketId={ticketId}
-								included={ticket.include_in_spending === true}
-								hasTotal={hasRecordedReceiptTotal(ticket.total_amount)}
-							/>
-						) : null
-					}
-					unreadable={
-						isUnreadable ? (
-							<TicketUnreadableState
-								ocrError={ocrError}
-								ticketId={ticketId}
-								kind={readWithoutItems ? 'no-items' : 'failed'}
-								storeRecognized={Boolean(store || storeSuggestion || ticket.store_name?.trim())}
-								attemptedAt={ticket.processed_at}
-								exit={{ href: '/tickets', label: 'Back to Receipts' }}
-								headingLevel={1}
-							/>
-						) : null
-					}
-					top={
-						isReadReceipt || readWithoutItems ? (
-							<TicketStoreCard
-								ticketId={ticketId}
-								store={store ?? null}
-								storeSuggestion={storeSuggestion ?? null}
-								storeName={ticket.store_name}
-								itemsFound={ticketItems.length > 0}
-								purchaseDate={{
-									day: ticket.purchase_date ?? null,
-									byUser: ticket.purchase_date_by_user === true,
-									uploadedAt: ticket.created_at,
-									countsInSpending: ticket.include_in_spending === true && isStandaloneReceipt(ticket),
-								}}
-							/>
-						) : null
-					}
-				>
-					{isUnreadable ? null : (
-						<TicketSummaryCard
-							ticket={{ ...ticket, ocr_status: receiptStatus }}
-							itemsCount={extractedItemsCount}
-							pricedItemsCount={pricedItemsCount}
-							total={sumLineTotals(ticketItems)}
-						/>
-					)}
-				</TicketReview>
-			</PageContainer>
-		</>
+				),
+				facts: headerFacts,
+				total: isReadReceipt && typeof ticket.total_amount === 'number' ? formatCurrency(ticket.total_amount) : null,
+			}}
+			spendingPreference={
+				!isUnreadable && isStandaloneReceipt(ticket) ? (
+					<TicketSpendingCard
+						ticketId={ticketId}
+						included={ticket.include_in_spending === true}
+						hasTotal={hasRecordedReceiptTotal(ticket.total_amount)}
+					/>
+				) : null
+			}
+			unreadable={
+				isUnreadable ? (
+					<TicketUnreadableState
+						ocrError={ocrError}
+						ticketId={ticketId}
+						kind={readWithoutItems ? 'no-items' : 'failed'}
+						storeRecognized={Boolean(store || storeSuggestion || ticket.store_name?.trim())}
+						attemptedAt={ticket.processed_at}
+						exit={{ href: '/tickets', label: 'Back to Receipts' }}
+						headingLevel={1}
+					/>
+				) : null
+			}
+			storeDetails={
+				isReadReceipt || readWithoutItems ? (
+					<TicketStoreCard
+						ticketId={ticketId}
+						store={store ?? null}
+						storeSuggestion={storeSuggestion ?? null}
+						storeName={ticket.store_name}
+						embedded={!isUnreadable}
+						itemsFound={ticketItems.length > 0}
+						purchaseDate={{
+							day: ticket.purchase_date ?? null,
+							byUser: ticket.purchase_date_by_user === true,
+							uploadedAt: ticket.created_at,
+							countsInSpending: ticket.include_in_spending === true && isStandaloneReceipt(ticket),
+						}}
+					/>
+				) : null
+			}
+		>
+			{isUnreadable ? null : (
+				<TicketSummaryCard
+					ticket={{ ...ticket, ocr_status: receiptStatus }}
+					itemsCount={extractedItemsCount}
+					pricedItemsCount={pricedItemsCount}
+					total={sumLineTotals(ticketItems)}
+				/>
+			)}
+		</TicketReview>
 	)
 }

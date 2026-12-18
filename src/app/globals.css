@@ -6,6 +6,14 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@custom-variant ios-standalone {
+  @media (display-mode: standalone) {
+    @supports (-webkit-touch-callout: none) {
+      @slot;
+    }
+  }
+}
+
 /* Warm neutrals (DS v3.0.0): greys with a trace of paper. Entity, feedback and primary colours are unchanged. */
 :root {
   --background: #F3F3F0;

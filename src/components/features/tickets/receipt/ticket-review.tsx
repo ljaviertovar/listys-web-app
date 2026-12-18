@@ -1,8 +1,10 @@
 'use client'
 
+import { PageContainer } from '@/components/app'
 import { Card, CardContent, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { Separator } from '@/components/ui/separator'
+import { useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
@@ -11,6 +13,8 @@ import type { TicketItem } from '@/types'
 
 import { LinkItemDialog } from '../add-to-list/link-item-dialog'
 import { MergeToBaseListDialog } from '../add-to-list/merge-to-base-list-dialog'
+import { ReceiptTicketHeader } from './receipt-ticket-header'
+import { TicketStatusChip } from '../ticket-status-chip'
 import { TicketCompareDialog } from './ticket-compare-dialog'
 import { TicketItemsCard } from './ticket-items-card'
 import { TicketSelectionBar } from './ticket-selection-bar'
@@ -35,12 +39,11 @@ interface Props {
 	/** The receipt's date as the page shows it, for the summary that follows a save. */
 	receiptDate?: string | null
 	attachedSession?: { id: string; name: string; status: string | null } | null
-	/** What goes above the photo and the items, full width: the store the receipt was read at, rendered on the server by the page. */
-	top?: ReactNode
+	metadata: Pick<ComponentProps<typeof ReceiptTicketHeader>, 'dates' | 'facts' | 'total'>
+	storeDetails?: ReactNode
 	/** Replaces the items card when the receipt gave nothing to review (it could not be read, or had no lines). */
 	unreadable?: ReactNode
-	/** The origin-trip action comes before photos, store confirmation and extracted lines. */
-	before?: ReactNode
+	spendingPreference?: ReactNode
 	/** What follows the items (the summary and the receipt's actions), rendered on the server by the page. */
 	children?: ReactNode
 }
@@ -50,7 +53,7 @@ interface Props {
  * items from `lg`) and the two photo views, the items with their selection, and the bar and dialog that act on it. The compare view
  * edits the very selection the page shows, and the panel and the full-screen viewer share the photo being looked at.
  */
-export function TicketReview({ ticketId, title, imagePaths, items, status, ocrError, storeConfirmed, receiptDate = null, attachedSession = null, top, unreadable, before, children }: Props) {
+export function TicketReview({ ticketId, title, imagePaths, items, status, ocrError, storeConfirmed, receiptDate = null, attachedSession = null, metadata, storeDetails, unreadable, spendingPreference, children }: Props) {
 	const router = useRouter()
 	const selection = useTicketSelection(items)
 	const photos = useTicketImageUrls(ticketId, imagePaths)
@@ -73,7 +76,8 @@ export function TicketReview({ ticketId, title, imagePaths, items, status, ocrEr
 	const attachmentVisibility = getReceiptAttachmentVisibility(!!attached)
 	const canCompare = status === 'completed' && items.length > 0
 	const hasPhotos = imagePaths.length > 0
-	const contentRow = before ? top ? 'lg:row-start-3' : 'lg:row-start-2' : top ? 'lg:row-start-2' : 'lg:row-start-1'
+	const photoInPaper = hasPhotos && !unreadable
+	const contentRow = unreadable && storeDetails ? 'lg:row-start-2' : 'lg:row-start-1'
 
 	const openCompare = () => {
 		setViewerOpen(false)
@@ -83,7 +87,7 @@ export function TicketReview({ ticketId, title, imagePaths, items, status, ocrEr
 		setCompareOpen(open)
 		if (!open) {
 			window.setTimeout(() => {
-				const trigger = window.matchMedia('(min-width: 64rem)').matches
+				const trigger = !photoInPaper && window.matchMedia('(min-width: 64rem)').matches
 					? desktopPhotoTriggerRef.current
 					: mobilePhotoTriggerRef.current
 				trigger?.focus()
@@ -97,118 +101,137 @@ export function TicketReview({ ticketId, title, imagePaths, items, status, ocrEr
 		triage.clearDecisions()
 	}
 
+	const photoRow = hasPhotos ? (
+		<TicketPhotoRow
+			count={imagePaths.length}
+			thumbnailUrl={photos.urls[0]}
+			onOpen={() => setViewerOpen(true)}
+			triggerRef={mobilePhotoTriggerRef}
+			embedded={photoInPaper}
+		/>
+	) : null
+
 	return (
-		<div
-			data-testid='ticket-review'
-			className='flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-6'
-		>
-			{before ? <div className='min-w-0 lg:col-span-2 lg:row-start-1'>{before}</div> : null}
-			{hasPhotos ? (
-				<div className='lg:hidden'>
-					<TicketPhotoRow
-						count={imagePaths.length}
-						thumbnailUrl={photos.urls[0]}
-						onOpen={() => setViewerOpen(true)}
-						triggerRef={mobilePhotoTriggerRef}
-					/>
-				</div>
-			) : null}
-
-			{top ? <div className={cn('min-w-0 lg:col-span-2', before ? 'lg:row-start-2' : 'lg:row-start-1')}>{top}</div> : null}
-
-			<div className={cn('min-w-0 lg:col-start-1', contentRow)}>
-				{unreadable ?? <TicketItemsCard
-					ticketId={ticketId}
-					items={items}
-					status={status}
-					ocrError={ocrError}
-					selection={selection}
-					canSelect={canSelect}
-					triage={triage}
-					footer={
-						canSelect && attachmentVisibility.showSelectionBar ? (
-							<TicketSelectionBar
-								count={selection.count}
-								total={selection.total}
-								onClear={selection.clear}
-								onAdd={() => setMergeOpen(true)}
-								breakdown={breakdown}
-								saving={saving}
-							/>
-						) : null
-					}
-				/>}
-			</div>
-
-			{/* From `lg` the photo and the summary stay in view while the long list scrolls beside them. */}
-			<div className={cn('flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:col-start-2', contentRow)}>
-				{hasPhotos ? (
-					<div className='hidden lg:block'>
-						<TicketPhotoPanel
-							urls={photos.urls}
-							count={imagePaths.length}
-							view={view}
-							error={photos.error}
-							onOpenFullScreen={() => setViewerOpen(true)}
-						triggerRef={desktopPhotoTriggerRef}
-						/>
+		<>
+			<ReceiptTicketHeader
+				{...metadata}
+				title={title}
+				back={{ href: '/tickets', label: 'Back to Receipts' }}
+				status={<TicketStatusChip status={status} />}
+				ticket={!unreadable}
+				details={!unreadable && (storeDetails || photoRow || spendingPreference) ? (
+					<div className='pt-3'>
+						{storeDetails ? <div className='py-2'>{storeDetails}</div> : null}
+						{storeDetails && (photoRow || spendingPreference) ? <div className='pl-12'><Separator /></div> : null}
+						{photoRow ? <div className='py-2'>{photoRow}</div> : null}
+						{photoRow && spendingPreference ? <div className='pl-12'><Separator /></div> : null}
+						{spendingPreference ? <div className='py-3'>{spendingPreference}</div> : null}
 					</div>
 				) : null}
-				{attached ? (
-					<Card data-testid='ticket-attached-state'><CardContent>
-						<CardTitle><h2>Attached to {attached.name}</h2></CardTitle>
-						<Button asChild variant='link' size='default'><Link href={`/shopping/${attached.id}`}>View trip</Link></Button>
-					</CardContent></Card>
-				) : null}
-				{children}
-			</div>
-
-			<TicketPhotoViewer
-				open={viewerOpen}
-				onOpenChange={setViewerOpen}
-				title={title}
-				urls={photos.urls}
-				view={view}
-				error={photos.error}
-				onCompare={canCompare ? openCompare : undefined}
 			/>
-			{canCompare ? (
-				<TicketCompareDialog
-					open={compareOpen}
-					onOpenChange={handleCompareOpenChange}
-					title={title}
-					urls={photos.urls}
-					view={view}
-					items={items}
-					selection={selection}
-					triage={triage}
-					canSelect={canSelect}
-					onAddToList={() => setMergeOpen(true)}
-					breakdown={breakdown}
-					saving={saving}
-				/>
-			) : null}
+			<PageContainer>
+				<div
+					data-testid='ticket-review'
+					className='flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-6'
+				>
+					{unreadable && photoRow ? <div className='lg:hidden'>{photoRow}</div> : null}
+					{unreadable && storeDetails ? <div className='min-w-0 lg:col-span-2 lg:row-start-1'>{storeDetails}</div> : null}
 
-			{triage.status === 'ready' ? <LinkItemDialog {...triage.actions.linkDialog} listName={triage.baseList?.name} /> : null}
+					<div className={cn('min-w-0 lg:col-start-1', contentRow)}>
+						{unreadable ?? <TicketItemsCard
+							ticketId={ticketId}
+							items={items}
+							status={status}
+							ocrError={ocrError}
+							selection={selection}
+							canSelect={canSelect}
+							triage={triage}
+							footer={
+								canSelect && attachmentVisibility.showSelectionBar ? (
+									<TicketSelectionBar
+										count={selection.count}
+										total={selection.total}
+										onClear={selection.clear}
+										onAdd={() => setMergeOpen(true)}
+										breakdown={breakdown}
+										saving={saving}
+									/>
+								) : null
+							}
+						/>}
+					</div>
 
-			{attachmentVisibility.showMergeDialog ? <MergeToBaseListDialog
-				open={mergeOpen}
-				onOpenChange={setMergeOpen}
-				ticketId={ticketId}
-				defaultBaseListId={triage.baseList?.id}
-				selectedItemIds={Array.from(selection.selectedIds)}
-				lines={items}
-				initialDecisions={triage.baseList ? { baseListId: triage.baseList.id, decisions: triage.decisions } : null}
-				storeConfirmed={storeConfirmed}
-				breakdown={breakdown}
-				receipt={{ name: title, date: receiptDate }}
-				onSavingChange={setSaving}
-				onSuccess={handleMergeSuccess}
-				onReceiptAttached={sessionId => {
-					setAttachedOverride({ id: sessionId, name: 'your trip', status: 'active' })
-					router.refresh()
-				}}
-			/> : null}
-		</div>
+					{/* From `lg` the summary stays in view beside the list. */}
+					<div className={cn('flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:col-start-2', contentRow)}>
+						{unreadable && hasPhotos ? (
+							<div className='hidden lg:block'>
+								<TicketPhotoPanel
+									urls={photos.urls}
+									count={imagePaths.length}
+									view={view}
+									error={photos.error}
+									onOpenFullScreen={() => setViewerOpen(true)}
+								triggerRef={desktopPhotoTriggerRef}
+								/>
+							</div>
+						) : null}
+						{attached ? (
+							<Card data-testid='ticket-attached-state'><CardContent>
+								<CardTitle><h2>Attached to {attached.name}</h2></CardTitle>
+								<Button asChild variant='link' size='default'><Link href={`/shopping/${attached.id}`}>View trip</Link></Button>
+							</CardContent></Card>
+						) : null}
+						{children}
+					</div>
+
+					<TicketPhotoViewer
+						open={viewerOpen}
+						onOpenChange={setViewerOpen}
+						title={title}
+						urls={photos.urls}
+						view={view}
+						error={photos.error}
+						onCompare={canCompare ? openCompare : undefined}
+					/>
+					{canCompare ? (
+						<TicketCompareDialog
+							open={compareOpen}
+							onOpenChange={handleCompareOpenChange}
+							title={title}
+							urls={photos.urls}
+							view={view}
+							items={items}
+							selection={selection}
+							triage={triage}
+							canSelect={canSelect}
+							onAddToList={() => setMergeOpen(true)}
+							breakdown={breakdown}
+							saving={saving}
+						/>
+					) : null}
+
+					{triage.status === 'ready' ? <LinkItemDialog {...triage.actions.linkDialog} listName={triage.baseList?.name} /> : null}
+
+					{attachmentVisibility.showMergeDialog ? <MergeToBaseListDialog
+						open={mergeOpen}
+						onOpenChange={setMergeOpen}
+						ticketId={ticketId}
+						defaultBaseListId={triage.baseList?.id}
+						selectedItemIds={Array.from(selection.selectedIds)}
+						lines={items}
+						initialDecisions={triage.baseList ? { baseListId: triage.baseList.id, decisions: triage.decisions } : null}
+						storeConfirmed={storeConfirmed}
+						breakdown={breakdown}
+						receipt={{ name: title, date: receiptDate }}
+						onSavingChange={setSaving}
+						onSuccess={handleMergeSuccess}
+						onReceiptAttached={sessionId => {
+							setAttachedOverride({ id: sessionId, name: 'your trip', status: 'active' })
+							router.refresh()
+						}}
+					/> : null}
+				</div>
+			</PageContainer>
+		</>
 	)
 }

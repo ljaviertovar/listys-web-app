@@ -1,12 +1,14 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { InlineCounter, SyncStatusLine } from '@/components/commons'
+import { AddItemSheet } from '@/components/features/list-items'
 import { cn } from '@/utils'
 import type { BaseListItemWithStoreSummary } from '@/types'
 
 import { StartShoppingDialog } from '../start-shopping-dialog'
+import { BaseListAddItemButton } from './base-list-add-item-button'
 import { BaseListEditingProvider } from './base-list-editing-context'
 import { BaseListItems } from './base-list-items'
 import { filterItemsByUsualStore, type StoreFilterOption } from './helpers/filter-items-by-store'
@@ -22,7 +24,7 @@ interface BaseListShoppingProps {
 	storeFilter: string | null
 	isOwner: boolean
 	activeSessionId?: string
-	/** The list's own actions (share, add item), between "Start Shopping" and the filter. */
+	/** The list sharing action, when available to the current user. */
 	children: ReactNode
 }
 
@@ -40,6 +42,8 @@ export function BaseListShopping({
 	activeSessionId,
 	children,
 }: BaseListShoppingProps) {
+	const [addItemOpen, setAddItemOpen] = useState(false)
+	const openAddItem = () => setAddItemOpen(true)
 	const { items, setNeeded, isSaving, saveFailed, retry } = useNeededItems(baseListId, serverItems)
 	// "Show items from" narrows the screen only; a trip is still decided over the whole list.
 	const shownItems = filterItemsByUsualStore(items, storeFilter)
@@ -82,17 +86,33 @@ export function BaseListShopping({
 								showBlockedNotice
 								className='w-full'
 							/>
-							{children}
+							<div className='grid grid-cols-2 gap-3' data-testid='base-list-actions'>
+								{children}
+								<BaseListAddItemButton
+									isLocked={isLocked}
+									size='default'
+									className={isOwner ? 'w-full' : 'col-span-2 w-full'}
+									onClick={openAddItem}
+								/>
+							</div>
 						</div>
 						<UsualStoreFilter options={storeOptions} value={storeFilter} totalCount={items.length} />
 					</>
 				) : null}
 
+				{/* The form stays mounted when the first save replaces the empty state with the list. */}
+				<AddItemSheet
+					target={{ context: 'base-list', baseListId }}
+					trigger={null}
+					open={addItemOpen}
+					onOpenChange={setAddItemOpen}
+					isLocked={isLocked}
+				/>
+
 				<BaseListItems
-					baseListId={baseListId}
+					onAddItem={openAddItem}
 					listName={baseListName}
 					items={shownItems}
-					hasChecks={items.some(item => item.needed_at)}
 					onSetNeeded={setNeeded}
 					isLocked={isLocked}
 					isOwner={isOwner}
