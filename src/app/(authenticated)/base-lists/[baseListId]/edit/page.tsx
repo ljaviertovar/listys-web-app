@@ -6,7 +6,6 @@ import { createClient } from '@/lib/supabase/server'
 
 import { PageContainer, PageHeader } from '@/components/app'
 import {
-	BaseListAddItemButton,
 	BaseListRealtimeListener,
 	BaseListShopping,
 	buildStoreFilterOptions,
@@ -56,8 +55,6 @@ export default async function EditBaseListPage({
 		.eq('status', 'active')
 		.maybeSingle()
 
-	// This list is being shopped: it is locked until the session ends.
-	const isLocked = !!activeSessionResult.data
 	const activeSession = activeSessionResult.data
 	const { data: lastTrip } = await supabase
 		.from('shopping_sessions')
@@ -100,23 +97,15 @@ export default async function EditBaseListPage({
 					isOwner={isOwner}
 					activeSessionId={activeSession?.id}
 				>
-					<div className='grid grid-cols-2 gap-3' data-testid='base-list-actions'>
-						{isOwner && (
-							<ShareListDialog
-								baseListId={baseListId}
-								listName={baseListWithItems.name}
-								isOwner={isOwner}
-								size='default'
-								className={isOwner ? 'w-full' : 'col-span-2 w-full'}
-							/>
-						)}
-						<BaseListAddItemButton
+					{isOwner && (
+						<ShareListDialog
 							baseListId={baseListId}
-							isLocked={isLocked}
+							listName={baseListWithItems.name}
+							isOwner={isOwner}
 							size='default'
-							className={isOwner ? 'w-full' : 'col-span-2 w-full'}
+							className='w-full'
 						/>
-					</div>
+					)}
 				</BaseListShopping>
 			</PageContainer>
 

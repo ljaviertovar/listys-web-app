@@ -10,17 +10,17 @@ const button = (html: string) => html.match(/<button[^>]*data-testid="add-item-b
 
 describe('Add Item on a list screen', () => {
 	it('is enabled when no row is being edited', () => {
-		const html = renderToStaticMarkup(createElement(BaseListAddItemButton, { baseListId: 'list-1' }))
+		const html = renderToStaticMarkup(createElement(BaseListAddItemButton, {}))
 		expect(button(html)).not.toMatch(/ disabled=""/)
 	})
 
 	it('stays disabled when the list is locked by a trip', () => {
-		const html = renderToStaticMarkup(createElement(BaseListAddItemButton, { baseListId: 'list-1', isLocked: true }))
+		const html = renderToStaticMarkup(createElement(BaseListAddItemButton, { isLocked: true }))
 		expect(button(html)).toMatch(/ disabled=""/)
 	})
 
 	it('honours an explicit disabled prop', () => {
-		const html = renderToStaticMarkup(createElement(BaseListAddItemButton, { baseListId: 'list-1', disabled: true }))
+		const html = renderToStaticMarkup(createElement(BaseListAddItemButton, { disabled: true }))
 		expect(button(html)).toMatch(/ disabled=""/)
 	})
 })

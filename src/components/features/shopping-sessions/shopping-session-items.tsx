@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/card'
 import type { CategoryGroup } from '@/utils/group-by-category'
 
 import { STARTED_SESSION_PARAM } from './helpers/started-session'
-import { splitSessionSections } from './helpers/split-session-sections'
+import { purchasedTripItems, splitSessionSections } from './helpers/split-session-sections'
 import { ShoppingSessionItemRow, type TripItemStoreInfo } from './shopping-session-item-row'
 import { useTripSync } from './hooks/use-trip-sync'
 import { visibleTripItems } from './sync/trip-sync-state'
@@ -35,12 +35,17 @@ function sortForShopping(items: ShoppingSessionItem[]) {
 /** The items of a session in one card, a collapsible category each with how many are in the cart ("1/2"). */
 export function ShoppingSessionItems({ items: initialItems, sessionId, isCompleted = false, priceByItemId, storeInfoByItemId, startCollapsed = false, storeId = null, storeName }: ShoppingSessionItemsProps) {
 	const { state } = useTripSync(isCompleted ? null : sessionId ?? initialItems[0]?.shopping_session_id)
-	const items = useMemo(() => !isCompleted && state.initialized ? visibleTripItems(state) : initialItems, [state, initialItems, isCompleted])
+	const items = useMemo(() => {
+		if (isCompleted) return purchasedTripItems(initialItems)
+		return state.initialized ? visibleTripItems(state) : initialItems
+	}, [state, initialItems, isCompleted])
+	const showStoreSections = Boolean(storeId) && !isCompleted
+	const purchaseStore = storeId && storeName ? { id: storeId, name: storeName } : null
 	const groups = useMemo(() => groupByCategory(sortForShopping(items)), [items])
 	const sections = useMemo(() => splitSessionSections(sortForShopping(items)), [items])
 	const storeGroups = useMemo(() => groupByCategory(sections.storeItems), [sections.storeItems])
 	const otherGroups = useMemo(() => groupByCategory(sections.otherItems), [sections.otherItems])
-	const sectionDescriptors = storeId
+	const sectionDescriptors = showStoreSections
 		? [
 			...storeGroups.map(group => ({ id: `session-store-category-${group.key}`, defaultOpen: !startCollapsed })),
 			{ id: 'session-other-stores-section', defaultOpen: true },
@@ -83,7 +88,7 @@ export function ShoppingSessionItems({ items: initialItems, sessionId, isComplet
 				onToggle={expansion.toggleAll}
 				testId='session-category-collapse-control'
 			/>
-			{storeId ? (
+			{showStoreSections ? (
 				<>
 					<section aria-label={storeName ? `At ${storeName}` : 'At this store'} data-testid='session-current-store-section'>
 						<h2 className='px-0.5 pt-0.5 pb-1 text-sm font-semibold text-foreground'>{storeName ? `At ${storeName}` : 'At this store'}</h2>
@@ -92,7 +97,7 @@ export function ShoppingSessionItems({ items: initialItems, sessionId, isComplet
 							isCompleted={isCompleted}
 							priceByItemId={priceByItemId}
 							storeInfoByItemId={storeInfoByItemId}
-							purchaseStore={storeId && storeName ? { id: storeId, name: storeName } : null}
+							purchaseStore={purchaseStore}
 							defaultOpen={!startCollapsed}
 							expansion={expansion}
 							prefix='session-store-category'
@@ -123,6 +128,7 @@ export function ShoppingSessionItems({ items: initialItems, sessionId, isComplet
 			) : (
 				<SessionCategoryGroups
 					groups={groups}
+					purchaseStore={purchaseStore}
 					isCompleted={isCompleted}
 					priceByItemId={priceByItemId}
 					storeInfoByItemId={storeInfoByItemId}
@@ -166,7 +172,7 @@ function SessionCategoryGroups({ groups, isCompleted, priceByItemId, storeInfoBy
 				<ul className='divide-y divide-slate-200/70 dark:divide-border'>
 					{group.items.map(item => (
 						<li key={item.id}>
-							<ShoppingSessionItemRow item={item} isCompleted={isCompleted} averagePrice={priceByItemId?.[item.id]} storeInfo={storeInfoByItemId?.[item.id]} purchaseStore={purchaseStore} />
+							<ShoppingSessionItemRow item={item} isCompleted={isCompleted} averagePrice={priceByItemId?.[item.id]} storeInfo={storeInfoByItemId?.[item.id]} purchaseStore={item.is_other_store ? null : purchaseStore} />
 						</li>
 					))}
 				</ul>

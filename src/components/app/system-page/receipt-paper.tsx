@@ -70,9 +70,9 @@ export function ReceiptPaper({ variant, tone = 'error', testId }: ReceiptPaperPr
 				{/* The beam that would read the paper, cut. */}
 				<span className='mx-1.5 my-1.5 block border-t-2 border-dashed border-paper-muted/50 dark:border-muted-foreground/50' />
 				<div className='bg-card pt-2 pb-1.5 ring-1 ring-paper-ink/13 dark:bg-muted dark:ring-border'>
-					<PaperRow checked name='w-3/5' />
-					<PaperRow checked name='w-2/5' />
-					<PaperRow checked name='w-2/3' />
+					<PaperRow checked={false} name='w-3/5' />
+					<PaperRow checked={false} name='w-2/5' />
+					<PaperRow checked={false} name='w-2/3' />
 				</div>
 				<PaperBadge tone='error' className='-right-8 -bottom-5.5'>
 					<HugeiconsIcon icon={Unlink04Icon} strokeWidth={1.8} className='size-5' />
