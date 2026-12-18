@@ -8,10 +8,6 @@ import { completeReceiptUpload, createReceiptUpload } from '../receipt-upload.se
 import { createPagePost, enqueueRead, headPage, sha256HexToBase64 } from '../receipt-storage'
 
 vi.mock('@/lib/api/auth', () => ({ createAuthenticatedClient: vi.fn() }))
-vi.mock('@/lib/config/ocr-pipeline', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/config/ocr-pipeline')>()),
-  OCR_ROLLOUT: { mode: 'on', percent: 100 },
-}))
 vi.mock('../receipt-storage', () => ({
   createPagePost: vi.fn(),
   enqueueRead: vi.fn(),

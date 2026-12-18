@@ -15,8 +15,7 @@
 - [ ] 2.4 Add the Vercel OIDC identity provider and one least-privilege role per environment (sign presigned POST on `tickets/*`, `HeadObject`/GET, delete under `tickets/`, `SendMessage` on the queue) as stack outputs, and set the Vercel variables (`AWS_REGION`, `AWS_ROLE_ARN`, `OCR_RECEIPTS_BUCKET`, `OCR_READ_QUEUE_URL`) for Preview (staging) and Production (prod); verify that a Preview deployment signs a presigned POST and sends to the queue with no AWS access key stored in Vercel.
 - [ ] 2.5 Create the long-lived `staging` branch from `main` (flow: feature branch → `staging` → `main`), keep `main` as the Vercel production branch and assign a staging domain to the `staging` branch; verify that a push to `staging` produces a Preview deployment on that domain and does not change production.
 - [ ] 2.6 Configure the staging environment end to end with a Supabase project separate from production: Vercel Preview variables scoped to the `staging` branch (Supabase and AWS values), GitHub `staging` variables (`AWS_ROLE_ARN`, `AWS_REGION`), the SSM parameters of the staging account, and the new variable names in `.env.example` without values; verify that a receipt uploaded on the staging domain appears only in the staging Supabase project and AWS account.
-- [ ] 2.7 Let each environment override the rollout mode and percent through an environment variable, defaulting to `off`, so merging a configuration tested in staging never turns the pipeline on in production; verify that staging runs `on` while production stays `off` on the same commit.
-- [ ] 2.8 Enable the automatic production deployment (Lambdas through GitHub Actions, app through Vercel) only after the prod account is bootstrapped and has its parameters, roles and variables; apply reviewed additive migrations to production by hand before merging; verify that a merge into `main` deploys the stack and the app.
+- [ ] 2.7 Enable the automatic production deployment (Lambdas through GitHub Actions, app through Vercel) only after the prod account is bootstrapped and has its parameters, roles and variables; apply reviewed additive migrations to production by hand before merging; verify that a merge into `main` deploys the stack and the app.
 
 ## 3. Data model and RPCs
 
@@ -26,7 +25,7 @@
 
 ## 4. Upload API
 
-- [ ] 4.1 Make `POST /api/v1/tickets` (new path, behind the rollout flag) accept `{ page_count (1–3), sha256[] }`, create the receipt as `pending_upload` with its `ticket_pages` and return one presigned POST per page (size range, fixed key, checksum, 5-minute TTL); verify with a request in staging that an 11 MB upload is rejected by S3.
+- [ ] 4.1 Make `POST /api/v1/tickets` (new JSON path) accept `{ page_count (1–3), sha256[] }`, create the receipt as `pending_upload` with its `ticket_pages` and return one presigned POST per page (size range, fixed key, checksum, 5-minute TTL); verify with a request in staging that an 11 MB upload is rejected by S3.
 - [ ] 4.2 Add `POST /api/v1/tickets/{id}/uploads:complete`: owner check, `HeadObject` of each declared page, transition to `queued` and send one SQS message; respond with the missing page when one is absent; verify in staging that a completed upload produces exactly one message.
 - [ ] 4.3 Make `getTicketImageUrls` sign either Supabase Storage or S3 URLs according to `image_storage`, and make ticket and account deletion remove the S3 objects; verify that an old receipt and a new receipt both show their photos, and that deleting a new receipt removes its objects.
 - [ ] 4.4 Add one unit test for the upload service: page-count limit, owner check on `uploads:complete` and refusal when a page is missing. Protects: data loss/leak at the upload boundary.
@@ -65,12 +64,10 @@
 - [ ] 9.2 Create the CloudWatch alarms (DLQ ≥ 1, oldest message age, Lambda errors and throttles, open circuit, budget at 50/80/100 %) and the dashboard per environment; verify by forcing a message into the DLQ in staging and receiving the alarm.
 - [ ] 9.3 Write runbooks in `docs/runbooks/` for DLQ redrive, a provider outage, budget exhaustion and stuck receipts; verify each runbook can be followed in staging.
 
-## 10. Rollout
+## 10. Release
 
-- [ ] 10.1 Implement `OCR_ROLLOUT` (`off` | `shadow` | `on`, percent by `user_id` hash) and shadow mode, which stores the new result only in `extraction_attempts`; verify in prod with `shadow` that people still see the synchronous result.
-- [ ] 10.2 Compare shadow results with the synchronous path on the golden set and on real traffic (accuracy, latency, cost) and record the result; verify that parity or improvement is reached before turning `on`.
-- [ ] 10.3 Add one Playwright E2E for the core journey (upload a 3-photo receipt, leave and come back, see it read) against the local Supabase stack. Protects: the receipt upload core user journey.
-- [ ] 10.4 Turn `on` at 10 % → 50 % → 100 %, watching the SLOs and the `needs_review` rate; verify the dashboard stays within SLO at each step.
+- [ ] 10.1 Add one Playwright E2E for the core journey (upload a 3-photo receipt, leave and come back, see it read) against the local Supabase stack. Protects: the receipt upload core user journey.
+- [ ] 10.2 Confirm the full journey in staging (a 3-photo receipt, leaving and coming back, a missing photo, a provider failure), merge `staging` into `main` and watch the SLOs, the `needs_review` rate and the monthly spend; verify the dashboard stays within SLO after the release.
 
 ## 11. Load test and retirement
 

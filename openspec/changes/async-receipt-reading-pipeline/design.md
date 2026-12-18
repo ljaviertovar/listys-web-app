@@ -25,7 +25,7 @@ Estado actual relevante:
 
 - Que la lectura sobreviva a caídas de proveedores, del worker y a eventos duplicados, sin perder ni duplicar recibos.
 - Concurrencia y gasto acotados y configurables desde un solo archivo.
-- Una migración reversible con un flag, sin cortes y sin tocar los datos existentes.
+- Una migración sin cortes y sin tocar los datos existentes.
 
 **Non-Goals:**
 
@@ -128,11 +128,10 @@ La Lambda llama a las RPCs con supabase-js (REST/PostgREST) y un secreto de serv
 - `getTicketImageUrls` firma URLs de Supabase Storage o de S3 (GET presignado corto) según el origen.
 - Borrar un recibo borra sus objetos S3. Borrar la cuenta hace lo mismo en cascada mediante el prefijo del recibo.
 
-### 13. Rollout
+### 13. Publicación
 
-- `OCR_ROLLOUT.mode` (`off` | `shadow` | `on`) y `percent`, con asignación determinista por hash del `user_id`.
-- En `shadow`, el camino síncrono sigue siendo el que ve la persona y además se encola una lectura cuyo resultado se guarda solo en `extraction_attempts` (`mode = 'shadow'`) para compararla.
-- Si se revierte a `off`, los recibos nuevos vuelven al camino síncrono. Los recibos que ya se crearon en S3 siguen leyéndose por la cola.
+- No hay feature flag ni rollout gradual: el flujo nuevo se prueba en staging y, confirmado, se publica de una vez a producción con el merge de `staging` a `main`.
+- Revertir es revertir el merge. Los recibos que ya se crearon en S3 siguen leyéndose por la cola.
 
 ### 14. Estrategia de tests (gate de AGENTS.md, una capa por regla)
 
@@ -187,7 +186,6 @@ Un solo repositorio y un solo código. Lo que separa los ambientes es la rama qu
 - Flujo: rama de trabajo → `staging` (probar) → `main` (publicar).
 - Staging usa **su propio proyecto de Supabase alojado**. Con una sola base de datos, el worker de staging escribiría sobre datos reales y las migraciones no se podrían probar antes.
 - Supabase local sigue siendo el entorno de desarrollo. No sirve como staging porque ni las Lambdas ni Vercel pueden llegar a él.
-- El modo y el porcentaje del rollout se pueden sobrescribir por ambiente con una variable de entorno (por defecto `off`). Si vivieran solo en `ocr-pipeline.ts`, el merge llevaría a producción el modo probado en staging.
 - Vercel y GitHub Actions despliegan al mismo tiempo y sin orden garantizado, así que cada cambio entre la app y las Lambdas debe ser compatible con la versión anterior.
 - Las migraciones se aplican a mano en producción antes del merge, tras revisar que no borran registros.
 - El despliegue automático a producción no pide aprobación: el control es el merge a `main`.
@@ -204,18 +202,17 @@ Un solo repositorio y un solo código. Lo que separa los ambientes es la rama qu
 - [Todos los modelos son del mismo proveedor] → Un fallo general de Google deja los recibos en reintento de SQS y luego en la DLQ; se acepta en esta iteración.
 - [Change `edit-receipt-purchase-date` todavía sin archivar] → Este change solo añade requisitos a `receipt-review`; se archiva después de aquel, o se rebasa el delta si cambia.
 - [Prompt injection en el texto del recibo] → Salida validada con Zod y sin tools.
-- [Romper el flujo actual durante la migración] → Flag con `off` inmediato; migraciones aditivas; retirada del camino síncrono solo tras la paridad en modo sombra.
+- [Romper el flujo actual durante la migración] → Prueba completa en staging antes de publicar; migraciones aditivas; retirada del camino síncrono solo tras confirmar el flujo nuevo en producción.
 
 ## Migration Plan
 
 1. Migraciones aditivas: valores de enum, columnas, tablas, RPCs y RLS. Se revisa explícitamente que no borren registros.
 2. Crear a mano los parámetros `SecureString` del entorno. Desplegar `infra/` en staging (S3, SQS, DLQ, Lambdas, Scheduler, alarmas, rol de Vercel OIDC) con GitHub Actions + OIDC. Configurar en Vercel las variables del entorno con los outputs del stack.
-3. Endpoints nuevos y worker detrás de `OCR_ROLLOUT.mode = 'off'`; probar de punta a punta en staging.
-4. Prod en `shadow`: comparar en el golden set y en tráfico real (precisión, latencia, coste).
-5. `on` al 10 % → 50 % → 100 %, vigilando los SLO y la tasa de `needs_review`.
-6. Retirar el multipart, el camino síncrono y las Edge Functions `process-ticket-ocr*`. Actualizar `docs/architecture/architecture.md`, `docs/reference/api-v1.md` y `docs/reference/limits.md`.
+3. Endpoints nuevos y worker en staging; probar de punta a punta ahí, incluida la comparación con el golden set (precisión, latencia, coste).
+4. Publicar: merge de `staging` a `main`, con las migraciones ya aplicadas a mano en producción. El flujo nuevo queda activo para todos; vigilar los SLO y la tasa de `needs_review`.
+5. Retirar el multipart, el camino síncrono y las Edge Functions `process-ticket-ocr*`. Actualizar `docs/architecture/architecture.md`, `docs/reference/api-v1.md` y `docs/reference/limits.md`.
 
-**Rollback:** `mode = 'off'`. Las migraciones aditivas no se revierten. Los recibos ya encolados terminan por la cola.
+**Rollback:** revertir el merge. Las migraciones aditivas no se revierten. Los recibos ya encolados terminan por la cola.
 
 ## Open Questions
 
