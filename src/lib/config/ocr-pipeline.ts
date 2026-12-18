@@ -44,6 +44,12 @@ export const OCR_UPLOAD = {
 	abandonAfterMs: 7 * DAY,
 } as const
 
+// How many times a person can ask for a failed receipt to be read again. The count is `tickets.ocr_attempts`, which is also part of
+// the attempt key the worker uses, so every manual retry is a new attempt for quota and budget.
+export const OCR_USER_RETRIES = {
+	max: 3,
+} as const
+
 export const OCR_BUDGET = {
 	ticketsPerUserPerDay: 20,
 	globalMonthlyUsd: 10,

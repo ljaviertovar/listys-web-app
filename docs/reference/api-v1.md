@@ -68,7 +68,7 @@ strings. The inventory maps directly to [`src/app/api/v1/`](../../src/app/api/v1
 | `/tickets/{ticketId}` | GET, PATCH, DELETE | Read receipt/items (with `store` and `store_suggestion`), assign or clear its store and update group assignment, or delete. |
 | `/tickets/{ticketId}/image-urls` | GET | Returns `data.urls` in stored photo order, from Supabase Storage or S3 according to where the receipt keeps its photos. Only the receipt owner may request them. URLs expire after one hour. |
 | `/tickets/{ticketId}/status` | GET | `{ "data": { "ocr_status": "pending" } }`; status can also be processing/completed/failed. |
-| `/tickets/{ticketId}/retry-ocr` | POST | Clear extracted items and restart processing. |
+| `/tickets/{ticketId}/retry-ocr` | POST | Clear extracted items and restart processing. For a receipt of the S3 pipeline it queues a `failed` receipt again, at most 3 times (`409 LIMIT_EXCEEDED` after that, `409` when the receipt is not `failed`); the count is `ocr_attempts`. |
 | `/tickets/{ticketId}/uploads` | POST | Receipt pipeline only: new presigned POSTs for the photos of a receipt still waiting for photos that are not in S3 yet or arrived damaged. |
 | `/tickets/{ticketId}/uploads:complete` | POST | Receipt pipeline only: confirms that every photo reached S3 and queues the receipt for reading. Repeating it never queues the receipt twice. |
 | `/tickets/{ticketId}/matches` | GET | Optional `?base_list_id=`; when omitted, chooses the receipt's own list, its latest prior list, then the owner's oldest list. Returns match and suggestion data for each receipt line plus the selected list in `meta.base_list`. |

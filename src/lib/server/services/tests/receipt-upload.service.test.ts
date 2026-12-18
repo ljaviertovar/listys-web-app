@@ -1,10 +1,10 @@
-// Protects: a receipt is queued for reading only once, only for its owner and only when every photo reached S3; it never takes more photos than allowed, one person cannot pile up receipts waiting for photos, and a retry only gets links for the photos that did not arrive.
+// Protects: a receipt is queued for reading only once, only for its owner and only when every photo reached S3; it never takes more photos than allowed, one person cannot pile up receipts waiting for photos, a retry only gets links for the photos that did not arrive, and a failed receipt is read again at most 3 times.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createAuthenticatedClient } from '@/lib/api/auth'
 import { createSupabaseMock, sequentialFrom } from '@/test/helpers'
 
-import { completeReceiptUpload, createReceiptUpload, refreshReceiptUpload } from '../receipt-upload.service'
+import { completeReceiptUpload, createReceiptUpload, refreshReceiptUpload, retryReceiptRead } from '../receipt-upload.service'
 import { createPagePost, enqueueRead, headPage, sha256HexToBase64 } from '../receipt-storage'
 
 vi.mock('@/lib/api/auth', () => ({ createAuthenticatedClient: vi.fn() }))
@@ -94,6 +94,54 @@ describe('refreshReceiptUpload', () => {
     expect(result.uploads.map(upload => upload.page_index)).toEqual([1, 2])
     expect(createPagePost).toHaveBeenCalledTimes(2)
     expect(createPagePost).not.toHaveBeenCalledWith(PAGES[0].storage_key, expect.anything())
+  })
+})
+
+describe('retryReceiptRead', () => {
+  const failed = { id: TICKET, ocr_status: 'failed', image_storage: 's3', ocr_attempts: 0 }
+
+  it('queues a failed receipt once and spends one retry', async () => {
+    const supabase = signIn({ tickets: [{ data: failed, error: null }, { data: { id: TICKET }, error: null }] })
+
+    await expect(retryReceiptRead(TICKET)).resolves.toEqual({ success: true })
+
+    expect(enqueueRead).toHaveBeenCalledTimes(1)
+    const update = vi.mocked(supabase.from).mock.results[1].value.update
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ ocr_status: 'queued', ocr_attempts: 1 }))
+  })
+
+  it('stops offering the retry after the third one and sends nothing', async () => {
+    const supabase = signIn({ tickets: [{ data: { ...failed, ocr_attempts: 3 }, error: null }] })
+
+    await expect(retryReceiptRead(TICKET)).rejects.toMatchObject({ status: 409, code: 'LIMIT_EXCEEDED' })
+
+    expect(supabase.from).toHaveBeenCalledTimes(1)
+    expect(enqueueRead).not.toHaveBeenCalled()
+  })
+
+  it('does not retry a receipt that is being read or already has a result', async () => {
+    signIn({ tickets: [{ data: { ...failed, ocr_status: 'processing' }, error: null }] })
+
+    await expect(retryReceiptRead(TICKET)).rejects.toMatchObject({ status: 409 })
+    expect(enqueueRead).not.toHaveBeenCalled()
+  })
+
+  it("does not retry another person's receipt", async () => {
+    signIn({ tickets: [{ data: null, error: null }] })
+
+    await expect(retryReceiptRead(TICKET)).rejects.toMatchObject({ status: 404 })
+    expect(enqueueRead).not.toHaveBeenCalled()
+  })
+
+  it('gives the retry back when the queue refuses the message', async () => {
+    const supabase = signIn({ tickets: [{ data: { ...failed, ocr_attempts: 1 }, error: null }, { data: { id: TICKET }, error: null }, { data: null, error: null }] })
+    vi.mocked(enqueueRead).mockRejectedValue(new Error('SQS down'))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    await expect(retryReceiptRead(TICKET)).rejects.toMatchObject({ status: 503 })
+
+    const revert = vi.mocked(supabase.from).mock.results[2].value.update
+    expect(revert).toHaveBeenCalledWith({ ocr_status: 'failed', ocr_attempts: 1 })
   })
 })
 

@@ -501,6 +501,7 @@ export type Database = {
         Row: {
           attached_total_amount: number | null
           base_list_id: string | null
+          claimed_until: string | null
           created_at: string | null
           group_id: string | null
           id: string
@@ -526,6 +527,7 @@ export type Database = {
         Insert: {
           attached_total_amount?: number | null
           base_list_id?: string | null
+          claimed_until?: string | null
           created_at?: string | null
           group_id?: string | null
           id?: string
@@ -551,6 +553,7 @@ export type Database = {
         Update: {
           attached_total_amount?: number | null
           base_list_id?: string | null
+          claimed_until?: string | null
           created_at?: string | null
           group_id?: string | null
           id?: string

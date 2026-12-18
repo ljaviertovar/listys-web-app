@@ -16,6 +16,7 @@ import { getTicketImageMime } from '@/lib/validations/ticket-image'
 import { safeOcrError, OCR_UNAVAILABLE_MESSAGE } from '@/lib/config/ocr-policy'
 import { expireTicketReads, requestTicketOcr } from './ticket-ocr'
 import { deletePhotos, signPhotoUrl } from '@/lib/server/services/receipt-storage'
+import { retryReceiptRead } from '@/lib/server/services/receipt-upload.service'
 import { resolveListGroupId } from '@/lib/server/services/default-group.service'
 import { DUPLICATE_LIST_NAME_MESSAGE, findListByName } from '@/lib/server/services/find-list-by-name'
 import type { StoreRef } from '@/types/stores'
@@ -615,6 +616,9 @@ export async function retryTicketOCR(id: string) {
   if (ticketError || !ticket) {
     throw new ApiServiceError(404, ErrorCode.NOT_FOUND, 'Ticket not found')
   }
+
+  // Receipts of the S3 pipeline go back to the queue; the rest of this function is the synchronous path.
+  if (ticket.image_storage === 's3') return retryReceiptRead(ticket.id)
 
   const imagePaths: string[] =
     Array.isArray((ticket as unknown as { image_paths?: string[] }).image_paths) &&
