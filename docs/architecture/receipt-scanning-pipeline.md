@@ -174,7 +174,7 @@ Se le pasa al modelo el país del usuario como pista para interpretar números (
 
 | Regla | Si falla |
 |---|---|
-| El esquema Zod versionado se cumple (ilegible = `null`; nunca se inventa ni se confunde cero con ausencia) | Reintento de calidad (1), después `NEEDS_REVIEW` |
+| El esquema Zod versionado se cumple (ilegible = `null`; nunca se inventa ni se confunde cero con ausencia) | `NEEDS_REVIEW` (no hay reintento de calidad en esta iteración) |
 | Suma de líneas ± descuentos e impuestos ≈ total (`max(0.02, 1 %)`) | `NEEDS_REVIEW` "faltan líneas entre fotos" |
 | La página 1 tiene comercio y la última tiene total (señal de orden; la fecha no cuenta) | `NEEDS_REVIEW` "orden de fotos dudoso" |
 | La fecha no es futura (+1 día de margen) ni tiene más de 365 días | La fecha queda marcada para confirmar |
@@ -252,13 +252,12 @@ flowchart TD
   BU -->|Sí| G[Modelo 1 (Hydrogen): 1 intento]
   G -->|timeout / 429 / 5xx / JSON inválido| CB{¿queda otro modelo,<br/>presupuesto de página, circuito cerrado y financiado?}
   CB -->|Sí| O[Siguiente modelo de la cadena: 1 intento]
-  CB -->|No| RT[Error: SQS reintenta con backoff]
+  CB -->|No| RT[Error: SQS reentrega tras el tiempo de visibilidad]
   G -->|OK| Z[Zod + consolidación + reglas]
   O -->|OK| Z
   O -->|Falla| RT
   Z -->|Válido| C[COMPLETED] --> ACK
-  Z -->|Dudoso + queda retry de calidad| CB
-  Z -->|Dudoso sin retry| NR[NEEDS_REVIEW] --> ACK
+  Z -->|Dudoso| NR[NEEDS_REVIEW] --> ACK
   RT -->|3 entregas| DLQ[DLQ → FAILED + alarma]
 ```
 

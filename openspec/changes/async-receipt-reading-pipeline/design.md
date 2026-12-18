@@ -91,7 +91,7 @@ La Lambda llama a las RPCs con supabase-js (REST/PostgREST) y un secreto de serv
 - OpenAI queda fuera de esta iteración: su clave no tiene créditos y `gpt-4.1-mini` se retira el 14/01/2027. Todos los modelos son de Google, así que una caída total de Google no tiene segundo proveedor.
 - **Alternativa:** Gemini → OpenAI. Daba diversidad de proveedor, pero se descartó por lo anterior; volver a ella exige una clave con créditos y un modelo vigente.
 - Los SDK se configuran sin reintentos internos (`providerInlineRetries = 0`).
-- SQS reintenta con `maxReceiveCount = 3` y backoff (visibility timeout que se ajusta en cada recepción). Al agotarse, el mensaje va a la DLQ; un consumidor de la DLQ marca el recibo `failed` y dispara una alarma.
+- SQS reintenta con `maxReceiveCount = 3`; la espera entre entregas es el tiempo de visibilidad fijo de la cola (no hay backoff creciente). Al agotarse, el mensaje va a la DLQ; un consumidor de la DLQ marca el recibo `failed` y dispara una alarma.
 - El circuit breaker vive en memoria de cada instancia de Lambda.
   - **Alternativa:** un estado compartido en la base de datos. Más preciso entre instancias, pero añade escrituras en el camino caliente. Con concurrencia 20, la imprecisión es aceptable.
 - Los fallos "no es un recibo" o "varios recibos" son terminales y no incrementan `ocr_attempts`.
@@ -199,6 +199,7 @@ Un solo repositorio y un solo código. Lo que separa los ambientes es la rama qu
 - [Dos orígenes de fotos durante un tiempo] → Se resuelve con `image_storage`; no hay migración de datos.
 - [jscanify y OpenCV.js pesan varios MB] → Carga diferida; si no se detectan bordes, se usa la foto original reducida.
 - [Coste de tres modelos con precios distintos] → Presupuesto con reserva sobre el peor caso; precios en la configuración y verificados antes de prod. Los Gemini 3.x Flash y Hydrogen usan la tarifa estándar (1,50 / 7,50 USD por millón de tokens), no la promocional que vence el 31/12/2026.
+- [Sin reintento de calidad] → Una lectura dudosa va directo a `NEEDS_REVIEW`, sin segunda llamada al modelo. Se reevalúa con el conjunto de oro, cuando se sepa cuántas lecturas son dudosas y cuánto costaría reintentarlas.
 - [Todos los modelos son del mismo proveedor] → Un fallo general de Google deja los recibos en reintento de SQS y luego en la DLQ; se acepta en esta iteración.
 - [Change `edit-receipt-purchase-date` todavía sin archivar] → Este change solo añade requisitos a `receipt-review`; se archiva después de aquel, o se rebasa el delta si cambia.
 - [Prompt injection en el texto del recibo] → Salida validada con Zod y sin tools.
