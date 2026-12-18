@@ -123,6 +123,8 @@ export const updateTicketSchema = z.union([
   z.object({ include_in_spending: z.boolean(), purchase_date: z.never().optional() }).strict(),
   // The day the person says the receipt was bought; it is theirs from then on (see purchase_date_by_user).
   z.object({ purchase_date: purchaseDateSchema, include_in_spending: z.never().optional() }).strict(),
+  // "Keep" on a receipt flagged as a possible duplicate: the person says it is a real purchase, and the flag goes away.
+  z.object({ possible_duplicate_of: z.null() }).strict(),
   updateTicketFieldsSchema,
 ])
 

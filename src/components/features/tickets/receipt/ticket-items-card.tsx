@@ -34,7 +34,7 @@ function ItemsBody({
 	canSelect = status === 'completed',
 	triage,
 }: Omit<TicketItemsCardProps, 'ticketId'>) {
-	if (status === 'pending' || status === 'processing') {
+	if (status === 'pending' || status === 'queued' || status === 'processing' || status === 'paused') {
 		return (
 			<div className='flex flex-col items-center justify-center py-12'>
 				<HugeiconsIcon
@@ -46,7 +46,11 @@ function ItemsBody({
 					role='status'
 					className='mt-4 text-sm text-muted-foreground'
 				>
-					{status === 'pending' ? 'Your receipt is uploaded and waiting to be read.' : 'Reading your receipt…'}
+					{status === 'processing'
+						? 'Reading your receipt…'
+						: status === 'paused'
+							? 'We’ll read your receipt as soon as reading is available again.'
+							: 'Your receipt is uploaded and waiting to be read.'}
 				</p>
 			</div>
 		)
