@@ -31,6 +31,17 @@ changes need link, evidence, terminology, command and diff checks; they do not r
 
 ## Playwright boundary
 
+### QA account
+
+Use `QA_USER_EMAIL` and `QA_USER_PASS` from your ignored local `.env` whenever a manual check or a test signs in as the
+designated QA user. Make sure the account exists in the test environment you are using. Keep the values out of code,
+fixtures, logs and screenshots. Tests for registration or isolation between users use their own fixtures.
+
+Playwright's harness loads `.env.test.local`. For an authenticated E2E check that needs the QA account, supply the two
+QA variables to the test process from your local `.env` and use the loopback Supabase configured for the suite.
+
+### Running Playwright
+
 The intended suite entry point is `npx playwright test` (also `pnpm test:e2e`), with interactive checks through
 Playwright CLI. The tracked configuration loads `.env.test.local`, uses Chromium, and starts its own `next dev` on the port of `E2E_APP_URL` against the loopback `E2E_SUPABASE_*` inputs; it never reuses a running server. The harness guards run with `pnpm test:e2e:helpers`.
 

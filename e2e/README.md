@@ -6,6 +6,9 @@ política de pruebas vive en [AGENTS.md](../AGENTS.md) y la guía de verificaci�
 
 ## Entorno
 
+Para las pruebas que inician sesión con la cuenta QA, pasa `QA_USER_EMAIL` y `QA_USER_PASS` desde tu `.env` local al
+proceso de pruebas. La cuenta debe existir en Supabase local. Consulta la [regla de la cuenta QA](../docs/contributing/CONTRIBUTING.md#qa-account).
+
 Toda entrada E2E lee su destino con `e2e/helpers/e2e-env.ts` (`loadE2EEnv`), desde `.env.test.local`:
 
 | Variable | Uso |

@@ -1,5 +1,8 @@
 import { ensureDefaultPantry } from '@/lib/server/services/default-pantry.service'
-import { getBaseLists, getPriceInsights, getShoppingHistory, getTickets } from '@/lib/api/endpoints'
+import { getBaseLists } from '@/lib/server/services/base-lists.service'
+import { getPriceInsights } from '@/lib/server/services/price-insights.service'
+import { getShoppingHistory } from '@/lib/server/services/shopping-sessions.service'
+import { getTickets } from '@/lib/server/services/tickets.service'
 import { createClient } from '@/lib/supabase/server'
 
 import { DashboardLoadError } from './dashboard-load-error'
@@ -18,7 +21,7 @@ export async function DashboardContent() {
 
 	const supabase = await createClient()
 	const [userResult, baseListsResult, ticketsResult, historyResult, priceInsightsResult, activeSessionsResult] =
-		await Promise.all([
+		await Promise.allSettled([
 			supabase.auth.getUser(),
 			getBaseLists(),
 			getTickets(),
@@ -41,12 +44,18 @@ export async function DashboardContent() {
 		])
 
 	// A failed request must not be shown as an empty account: with no data the page would invite the user to start from scratch.
-	if ([baseListsResult, ticketsResult, historyResult, activeSessionsResult].some(result => result.error)) {
+	if (
+		userResult.status === 'rejected' || userResult.value.error ||
+		baseListsResult.status === 'rejected' ||
+		ticketsResult.status === 'rejected' ||
+		historyResult.status === 'rejected' ||
+		activeSessionsResult.status === 'rejected' || activeSessionsResult.value.error
+	) {
 		return <DashboardLoadError />
 	}
 
-	const user = userResult.data.user
-	const activeSessions = (activeSessionsResult.data ?? []).map(session => {
+	const user = userResult.value.data.user
+	const activeSessions = (activeSessionsResult.value.data ?? []).map(session => {
 		const baseList = session.base_list as { collaborators?: Array<{ user_id: string }> } | null
 		return {
 			...session,
@@ -55,13 +64,13 @@ export async function DashboardContent() {
 				display_name: null,
 			})),
 		}
-	}) as DashboardInput['activeSessions']
-	const baseLists = baseListsResult.data ?? []
+	}) as NonNullable<DashboardInput['activeSessions']>
+	const baseLists = baseListsResult.value ?? []
 
 	const model = buildDashboardModel({
 		baseLists,
-		tickets: ticketsResult.data ?? [],
-		trips: historyResult.data ?? [],
+		tickets: ticketsResult.value ?? [],
+		trips: historyResult.value,
 		currentUserId: user?.id ?? null,
 		activeSession: activeSessions?.[0] ?? null,
 		activeSessions,
@@ -71,9 +80,9 @@ export async function DashboardContent() {
 		<DashboardView
 			model={model}
 			// Price insights are extras: when they fail only their cards say so, the rest of the dashboard still works.
-			priceInsights={priceInsightsResult.error ? null : (priceInsightsResult.data ?? null)}
+			priceInsights={priceInsightsResult.status === 'fulfilled' ? priceInsightsResult.value : null}
 			hasLists={baseLists.length > 0}
-			isGuest={!!user && !!activeSessionsResult.data?.[0] && activeSessionsResult.data[0].user_id !== user.id}
+			isGuest={!!user && !!activeSessions[0] && activeSessions[0].user_id !== user.id}
 		/>
 	)
 }
