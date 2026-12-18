@@ -54,11 +54,10 @@ export const RECEIPT_SESSION_ATTACH_WINDOW_HOURS = 48 // Completed sessions rema
 /**
  * TICKET UPLOAD LIMITS
  *
- * MAX_IMAGES_PER_TICKET (5):
+ * MAX_IMAGES_PER_TICKET (3):
  *    - Allows capturing long receipts (50+ items) in multiple photos
- *    - Each image processed sequentially by OpenAI Vision API
+ *    - Equal to `OCR_PAGES.max` in `ocr-pipeline.ts`, which the receipt pipeline enforces (Start / Middle / End)
  *    - Items merged automatically, removing duplicates at borders
- *    - 5 images typically covers receipts up to 200+ items
  *
  * MAX_OCR_ATTEMPTS (3):
  *    - Maximum number of times to retry OCR processing for a failed ticket
@@ -70,7 +69,7 @@ export const RECEIPT_SESSION_ATTACH_WINDOW_HOURS = 48 // Completed sessions rema
  *    - If exceeded, ticket is marked as failed (likely Edge Function crash)
  *    - User can retry or delete the ticket
  */
-export const MAX_IMAGES_PER_TICKET = 5
+export const MAX_IMAGES_PER_TICKET = 3
 export const MAX_TICKET_IMAGE_MB = 10 // Largest single receipt photo, in megabytes
 export const MAX_OCR_ATTEMPTS = 3
 export const OCR_PROCESSING_TIMEOUT_MINUTES = 10     // Maximum images per ticket upload
