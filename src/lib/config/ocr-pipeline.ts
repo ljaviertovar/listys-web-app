@@ -35,6 +35,9 @@ export const OCR_IMAGE = {
 
 export const OCR_UPLOAD = {
 	presignTtlMs: 5 * MINUTE,
+	// Receipts one person can have waiting for photos at once. Each one holds rows and upload links, so without a cap a loop
+	// or an abusive client could fill the database for the 7 days before the reconciler deletes them.
+	maxPendingPerUser: 3,
 	// Counted from the creation of a receipt still in `pending_upload`. The card warns from `warnAfterMs` and the receipt
 	// with its photos is deleted at `abandonAfterMs`, so the warning gives the person the last 48 hours.
 	warnAfterMs: 5 * DAY,

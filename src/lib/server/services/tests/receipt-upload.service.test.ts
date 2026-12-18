@@ -1,10 +1,10 @@
-// Protects: a receipt is queued for reading only once, only for its owner and only when every photo reached S3; it never takes more photos than allowed.
+// Protects: a receipt is queued for reading only once, only for its owner and only when every photo reached S3; it never takes more photos than allowed, one person cannot pile up receipts waiting for photos, and a retry only gets links for the photos that did not arrive.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createAuthenticatedClient } from '@/lib/api/auth'
 import { createSupabaseMock, sequentialFrom } from '@/test/helpers'
 
-import { completeReceiptUpload, createReceiptUpload } from '../receipt-upload.service'
+import { completeReceiptUpload, createReceiptUpload, refreshReceiptUpload } from '../receipt-upload.service'
 import { createPagePost, enqueueRead, headPage, sha256HexToBase64 } from '../receipt-storage'
 
 vi.mock('@/lib/api/auth', () => ({ createAuthenticatedClient: vi.fn() }))
@@ -47,6 +47,53 @@ describe('createReceiptUpload', () => {
 
     expect(supabase.from).not.toHaveBeenCalled()
     expect(createPagePost).not.toHaveBeenCalled()
+  })
+})
+
+describe('receipts waiting for photos', () => {
+  it('refuses a fourth one before creating anything', async () => {
+    const supabase = signIn({ tickets: [{ count: 3, error: null }] })
+
+    await expect(createReceiptUpload({ page_count: 1, sha256: [HASHES[0]] })).rejects.toMatchObject({ status: 409, code: 'LIMIT_EXCEEDED' })
+
+    // Only the count ran: no receipt, no page rows, no upload links.
+    expect(supabase.from).toHaveBeenCalledTimes(1)
+    expect(createPagePost).not.toHaveBeenCalled()
+  })
+})
+
+describe('refreshReceiptUpload', () => {
+  const STORED = [...PAGES.map(page => ({ ...page, role: 'x' }))]
+
+  it("does not give upload links for another person's receipt", async () => {
+    signIn({ tickets: [{ data: null, error: null }] })
+
+    await expect(refreshReceiptUpload(TICKET)).rejects.toMatchObject({ status: 404 })
+    expect(headPage).not.toHaveBeenCalled()
+    expect(createPagePost).not.toHaveBeenCalled()
+  })
+
+  it('gives no links once the receipt is past waiting for photos', async () => {
+    signIn({ tickets: [{ data: { ...pending, ocr_status: 'queued' }, error: null }] })
+
+    await expect(refreshReceiptUpload(TICKET)).rejects.toMatchObject({ status: 409 })
+    expect(createPagePost).not.toHaveBeenCalled()
+  })
+
+  it('gives links only for the photos that are missing or arrived damaged', async () => {
+    signIn({ tickets: [{ data: pending, error: null }], ticket_pages: [{ data: STORED, error: null }] })
+    vi.mocked(createPagePost).mockResolvedValue({ url: 'https://s3.test', fields: {} })
+    vi.mocked(headPage).mockImplementation(async key => {
+      const index = Number(key.match(/\/p(\d)-/)![1])
+      if (index === 1) return { exists: false }
+      return { exists: true, sizeBytes: 1_000, checksumSha256: index === 2 ? 'b64:other' : `b64:${HASHES[index]}` }
+    })
+
+    const result = await refreshReceiptUpload(TICKET)
+
+    expect(result.uploads.map(upload => upload.page_index)).toEqual([1, 2])
+    expect(createPagePost).toHaveBeenCalledTimes(2)
+    expect(createPagePost).not.toHaveBeenCalledWith(PAGES[0].storage_key, expect.anything())
   })
 })
 
