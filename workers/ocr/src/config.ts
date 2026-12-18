@@ -97,8 +97,6 @@ export const OCR_RETRIES = {
 	fallbackOn: ['timeout', 'rate_limited', 'server_error', 'invalid_output'],
 	// SQS owns retries; a provider SDK retrying on its own would pay for the same page twice.
 	providerInlineRetries: 0,
-	backoffMs: [30 * SECOND, 2 * MINUTE, 5 * MINUTE],
-	qualityRetries: 1,
 } as const satisfies { fallbackOn: readonly OcrFallbackReason[]; [key: string]: unknown }
 
 export const OCR_CIRCUIT_BREAKER = {
