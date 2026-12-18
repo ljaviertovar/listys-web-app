@@ -25,7 +25,7 @@
 
 ## 4. Upload API
 
-- [ ] 4.1 Make `POST /api/v1/tickets` (new JSON path) accept `{ page_count (1–3), sha256[] }`, create the receipt as `pending_upload` with its `ticket_pages` and return one presigned POST per page (size range, fixed key, checksum, 5-minute TTL); verify with a request in staging that an 11 MB upload is rejected by S3.
+- [ ] 4.1 Make `POST /api/v1/tickets` (new JSON path) accept `{ page_count (1–3), sha256[] }`, create the receipt as `pending_upload` with its `ticket_pages` and return one presigned POST per page (size range, fixed key, checksum, 5-minute TTL); refuse a fourth receipt waiting for photos per person (409), and add `POST /api/v1/tickets/{id}/uploads`, which returns new presigned POSTs only for the pages not yet in S3; verify with a request in staging that an 11 MB upload is rejected by S3.
 - [ ] 4.2 Add `POST /api/v1/tickets/{id}/uploads:complete`: owner check, `HeadObject` of each declared page, transition to `queued` and send one SQS message; respond with the missing page when one is absent; verify in staging that a completed upload produces exactly one message.
 - [ ] 4.3 Make `getTicketImageUrls` sign either Supabase Storage or S3 URLs according to `image_storage`, and make ticket and account deletion remove the S3 objects; verify that an old receipt and a new receipt both show their photos, and that deleting a new receipt removes its objects.
 - [ ] 4.4 Add one unit test for the upload service: page-count limit, owner check on `uploads:complete` and refusal when a page is missing. Protects: data loss/leak at the upload boundary.

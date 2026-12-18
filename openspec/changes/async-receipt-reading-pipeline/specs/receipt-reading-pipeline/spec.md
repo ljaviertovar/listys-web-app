@@ -56,6 +56,16 @@ Un recibo cuya subida no se completó SHALL mostrarse como subida incompleta, co
 - **WHEN** la persona pierde la conexión tras subir una de tres fotos y vuelve a la app
 - **THEN** ve el recibo como subida incompleta y puede reintentar las dos fotos que faltan
 
+#### Scenario: Retry only the photos that failed
+
+- **WHEN** la persona pide continuar un recibo en subida incompleta
+- **THEN** recibe enlaces de subida nuevos solo para las fotos que no llegaron y no para las que ya están guardadas
+
+#### Scenario: Too many uploads waiting
+
+- **WHEN** una persona ya tiene 3 recibos esperando fotos e intenta crear otro
+- **THEN** no se crea y se le pide terminar o borrar uno
+
 #### Scenario: Warning before deletion
 
 - **WHEN** un recibo lleva 5 días como subida incompleta

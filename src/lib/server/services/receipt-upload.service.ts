@@ -17,6 +17,17 @@ export async function createReceiptUpload(input: unknown) {
   const { supabase, user } = await createAuthenticatedClient()
   const fields = parseWithSchema(createReceiptUploadSchema, input)
 
+  // Counted before anything is created. Two requests at the same instant can both pass; the cap is a brake, not an exact limit.
+  const { count: pending, error: pendingError } = await supabase
+    .from('tickets')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id)
+    .eq('ocr_status', 'pending_upload')
+  if (pendingError) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to start this upload. Please try again.')
+  if ((pending ?? 0) >= OCR_UPLOAD.maxPendingPerUser) {
+    throw new ApiServiceError(409, ErrorCode.LIMIT_EXCEEDED, `You already have ${OCR_UPLOAD.maxPendingPerUser} receipts waiting for photos. Finish or delete one to start another.`)
+  }
+
   // Checked before anything is created; a trip or group that is missing and one that belongs to someone else look the same.
   if (fields.shopping_session_id) {
     const { data, error } = await supabase.from('shopping_sessions').select('id').eq('id', fields.shopping_session_id).eq('user_id', user.id).maybeSingle()
@@ -76,6 +87,20 @@ export async function createReceiptUpload(input: unknown) {
 
 type PageProblems = { missing_pages: number[]; invalid_pages: number[] }
 
+type StoredPage = { page_index: number; storage_key: string; sha256: string }
+
+/** Asks S3 about every photo: absent ones are missing, present ones that break the declared size or checksum are invalid. */
+async function findPageProblems(pages: StoredPage[]): Promise<PageProblems> {
+  const problems: PageProblems = { missing_pages: [], invalid_pages: [] }
+  const heads = await Promise.all(pages.map(page => headPage(page.storage_key)))
+  heads.forEach((head, i) => {
+    const page = pages[i]
+    if (!head.exists) problems.missing_pages.push(page.page_index)
+    else if (head.sizeBytes < 1 || head.sizeBytes > OCR_IMAGE.maxBytes || head.checksumSha256 !== sha256HexToBase64(page.sha256)) problems.invalid_pages.push(page.page_index)
+  })
+  return problems
+}
+
 /**
  * The barrier between "photos uploaded" and "receipt queued". It trusts S3, not the client: every photo declared at creation
  * must exist with the declared size range and checksum, and only the first call that sees all of them sends the message.
@@ -105,13 +130,7 @@ export async function completeReceiptUpload(ticketId: string) {
     throw new ApiServiceError(409, ErrorCode.CONFLICT, 'This upload is incomplete. Start it again.')
   }
 
-  const problems: PageProblems = { missing_pages: [], invalid_pages: [] }
-  const heads = await Promise.all(pages.map(page => headPage(page.storage_key)))
-  heads.forEach((head, i) => {
-    const page = pages[i]
-    if (!head.exists) problems.missing_pages.push(page.page_index)
-    else if (head.sizeBytes < 1 || head.sizeBytes > OCR_IMAGE.maxBytes || head.checksumSha256 !== sha256HexToBase64(page.sha256)) problems.invalid_pages.push(page.page_index)
-  })
+  const problems = await findPageProblems(pages)
   if (problems.missing_pages.length > 0 || problems.invalid_pages.length > 0) {
     throw new ApiServiceError(409, ErrorCode.CONFLICT, 'Some photos did not upload. Add them again to continue.', problems)
   }
@@ -138,4 +157,48 @@ export async function completeReceiptUpload(ticketId: string) {
   }
 
   return { ticket_id: ticket.id, status: 'queued' }
+}
+
+/**
+ * New upload links for the photos of a receipt that never reached S3 (or arrived damaged), for someone who lost the first
+ * links to a slow connection, a closed app or the 5 minutes they last. Photos that are already stored get no link, so a
+ * retry sends only what failed. An empty list means everything is there and `completeReceiptUpload` is next.
+ */
+export async function refreshReceiptUpload(ticketId: string) {
+  const { supabase, user } = await createAuthenticatedClient()
+
+  const { data: ticket, error } = await supabase
+    .from('tickets')
+    .select('id, ocr_status, image_storage')
+    .eq('id', ticketId)
+    .eq('user_id', user.id)
+    .maybeSingle()
+  if (error) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to check this upload.')
+  if (!ticket || ticket.image_storage !== 's3') throw NOT_AVAILABLE()
+  if (ticket.ocr_status !== 'pending_upload') throw new ApiServiceError(409, ErrorCode.CONFLICT, 'This receipt is no longer waiting for photos.')
+
+  const { data: pages, error: pagesError } = await supabase
+    .from('ticket_pages')
+    .select('page_index, storage_key, sha256, role')
+    .eq('ticket_id', ticket.id)
+    .order('page_index', { ascending: true })
+  if (pagesError) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to check this upload.')
+  if (!pages || pages.length === 0) throw new ApiServiceError(409, ErrorCode.CONFLICT, 'This upload is incomplete. Start it again.')
+
+  const problems = await findPageProblems(pages)
+  const wanted = new Set([...problems.missing_pages, ...problems.invalid_pages])
+  const retry = pages.filter(page => wanted.has(page.page_index))
+
+  try {
+    const posts = await Promise.all(retry.map(page => createPagePost(page.storage_key, page.sha256)))
+    const expiresAt = new Date(Date.now() + OCR_UPLOAD.presignTtlMs).toISOString()
+    return {
+      ticket_id: ticket.id,
+      uploads: retry.map((page, i) => ({ page_index: page.page_index, role: page.role, url: posts[i].url, fields: posts[i].fields, expires_at: expiresAt })),
+    }
+  } catch (cause) {
+    if (cause instanceof ApiServiceError) throw cause
+    console.error('[receipt-upload] Could not prepare the photo uploads')
+    throw new ApiServiceError(503, ErrorCode.INTERNAL_ERROR, 'Unable to prepare the upload. Please try again.')
+  }
 }
