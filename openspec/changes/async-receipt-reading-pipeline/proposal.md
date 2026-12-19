@@ -39,7 +39,7 @@ Para sostener picos de 100 personas por minuto sin perder recibos, sin duplicarl
   - las fechas ambiguas quedan "por confirmar".
 - **Edición acotada.** Fecha, tienda, grupo y "contar en gastos" solo se pueden editar cuando el recibo terminó de leerse correctamente.
 - **Configuración por dueño.** Cada valor se define una vez, en `src/lib/config/ocr-pipeline.ts` (reglas que comparten app y worker), `workers/ocr/src/config.ts` (lectura: timeouts, modelos, reintentos y validación) y `infra/lib/ocr-settings.ts` (tamaños en AWS).
-- **Migración sin cortes.** Se prueba en staging y se publica de una vez a producción, sin feature flag. Después se retiran el camino síncrono y las Edge Functions `process-ticket-ocr*`. Las fotos existentes siguen en Supabase Storage.
+- **Migración sin cortes.** El flujo nuevo se prueba en staging, sin feature flag. La publicación a producción y la retirada del camino síncrono quedan fuera de este change. Las fotos existentes siguen en Supabase Storage.
 
 ## Capabilities
 
@@ -90,5 +90,5 @@ Para sostener picos de 100 personas por minuto sin perder recibos, sin duplicarl
   - `src/lib/config/{limits,ocr-pipeline}.ts`, `workers/ocr/src/config.ts` y `infra/lib/ocr-settings.ts`;
   - `supabase/functions/_shared/*`;
   - la UI de carga (`upload-ticket-form.tsx`, el escáner) y de recibo y viaje (estados y controles editables).
-- **Retirada tras publicar el flujo nuevo:** el multipart de `POST /api/v1/tickets`, el camino síncrono de `requestTicketOcr` y las Edge Functions `process-ticket-ocr*`.
+- **Fuera de este change:** la publicación a producción y la retirada del multipart de `POST /api/v1/tickets`, del camino síncrono de `requestTicketOcr` y de las Edge Functions `process-ticket-ocr*`.
 - **Plan de referencia:** `docs/architecture/receipt-scanning-pipeline.md`.
