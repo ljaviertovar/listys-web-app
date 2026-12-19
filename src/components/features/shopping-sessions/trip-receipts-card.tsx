@@ -9,7 +9,7 @@ import { RowIcon, StatusCard, WarningAlert } from '@/components/commons'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { UploadTicketDialog } from '@/components/features/tickets'
+import { ResumeUploadButton, UploadTicketDialog } from '@/components/features/tickets'
 import type { TicketSessionCandidate } from '@/lib/api/endpoints'
 
 import type { TripReceiptState } from './helpers/get-trip-receipt-state'
@@ -45,7 +45,8 @@ export function TripReceiptsCard({ state, justSaved = false, itemCount, listName
 				</Button>
 			)
 			case 'review': return state.kind === 'read' ? <Button key={action} type='button' variant='ghost' size='lg' onClick={() => dispatch({ type: 'review', ticketId: state.ticketId })}>Review Receipt</Button> : null
-			case 'open-receipt': return state.kind === 'failed' ? <Button key={action} asChild variant='outline' size='lg'><Link href={`/tickets/${state.ticketId}`}>Open Receipt</Link></Button> : null
+			case 'resume-upload': return state.kind === 'incomplete' ? <ResumeUploadButton key={action} ticketId={state.ticketId} label='Retry Upload' /> : null
+			case 'open-receipt': return state.kind === 'failed' || state.kind === 'review' || state.kind === 'incomplete' ? <Button key={action} asChild variant='outline' size='lg'><Link href={`/tickets/${state.ticketId}`}>Open Receipt</Link></Button> : null
 			case 'view-trip': return trip ? <Button key={action} asChild variant='secondary' size='default'><Link href={`/shopping/${trip.id}?details=1&from=trip-saved`}>View Trip</Link></Button> : null
 		}
 	})
@@ -65,8 +66,8 @@ export function TripReceiptsCard({ state, justSaved = false, itemCount, listName
 					<AlertDescription>{card.message}</AlertDescription>
 					{actions.length ? <div className='col-start-2 mt-2 flex gap-2'>{actions}</div> : null}
 				</WarningAlert> : <StatusCard testId={`${testId}-state`} headingId={headingId}
-				tone={state.kind === 'reading' ? 'info' : state.kind === 'read' ? 'success' : state.kind === 'failed' ? 'danger' : 'default'}
-				icon={state.kind === 'reading' ? Loading03Icon : state.kind === 'read' ? CheckmarkCircle02Icon : state.kind === 'failed' ? Alert02Icon : undefined}
+				tone={state.kind === 'reading' ? 'info' : state.kind === 'read' ? 'success' : state.kind === 'failed' ? 'danger' : 'warning'}
+				icon={state.kind === 'reading' ? Loading03Icon : state.kind === 'read' ? CheckmarkCircle02Icon : Alert02Icon}
 				spinning={state.kind === 'reading'} title={card.title} description={card.message} actions={actions.length ? actions : undefined} />}
 			{state.kind === 'reading' ? <TripReceiptReadingListener ticketId={state.ticketId} /> : null}
 			{trip ? <>
