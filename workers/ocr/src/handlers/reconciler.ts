@@ -1,3 +1,4 @@
+import { emitMetrics } from '../metrics.ts'
 import { reconcileReceipts } from '../ticket/maintenance.ts'
 import { loadWorkerSecrets } from '../ticket/secrets.ts'
 import { createS3Deleter } from '../ticket/s3-storage.ts'
@@ -18,4 +19,6 @@ export async function handler(): Promise<void> {
 		photos: createS3Deleter(bucket),
 	})
 	console.log(JSON.stringify({ event: 'reconciled', ...summary }))
+	// Measured here because only the database knows the month's total: a Lambda metric cannot add up a month.
+	emitMetrics({ BudgetUsedPercent: { value: summary.budgetUsedPercent, unit: 'Percent' }, ReceiptsRequeued: { value: summary.requeuedStuck, unit: 'Count' } })
 }

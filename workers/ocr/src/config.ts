@@ -122,6 +122,11 @@ export const OCR_VALIDATION = {
 	maxItemsPerTicket: 200,
 } as const
 
+/** Where the worker's metrics are published (CloudWatch Embedded Metric Format). The alarms and the dashboard read the same name. */
+export const OCR_METRICS = {
+	namespace: 'Listys/Ocr',
+} as const
+
 /** Highest USD a single page can cost with a model, reserved before calling it so concurrent reads never overspend. */
 export function worstCasePageCostUsd(model: (typeof OCR_MODELS)[number]): number {
 	return (

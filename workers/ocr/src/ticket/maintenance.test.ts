@@ -45,6 +45,17 @@ describe('failDeadLetteredReceipt', () => {
 })
 
 describe('reconcileReceipts', () => {
+	it('reports how much of the month’s budget is used, which the budget alarms read', async () => {
+		const half = fakeDatabase({ budgetRoomUsd: vi.fn(async () => 5) })
+		expect((await reconcileReceipts({ ...half, now: () => NOW })).budgetUsedPercent).toBe(50)
+
+		const spent = fakeDatabase({ budgetRoomUsd: vi.fn(async () => 0) })
+		expect((await reconcileReceipts({ ...spent, now: () => NOW })).budgetUsedPercent).toBe(100)
+
+		const unused = fakeDatabase()
+		expect((await reconcileReceipts({ ...unused, now: () => NOW })).budgetUsedPercent).toBe(0)
+	})
+
 	it('sends stuck receipts to the worker again and keeps going when one send fails', async () => {
 		const { database, queue, sent, photos } = fakeDatabase({ findStuck: vi.fn(async () => ['a', 'b', 'c']) })
 		queue.send = vi.fn(async (id: string) => {

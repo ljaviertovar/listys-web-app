@@ -2,7 +2,7 @@
 // the reconciler re-sends what got stuck. Both only move a receipt to a state it can already be in; neither deletes
 // anything, and both are safe to repeat because the worker claims a receipt only when it is queued or its lease expired.
 
-import { OCR_PAGES, OCR_UPLOAD } from '../../../../src/lib/config/ocr-pipeline.ts'
+import { OCR_BUDGET, OCR_PAGES, OCR_UPLOAD } from '../../../../src/lib/config/ocr-pipeline.ts'
 import { OCR_PROCESSING, OCR_TIMEOUTS } from '../config.ts'
 import { worstCaseTicketUsd } from './process-ticket.ts'
 
@@ -55,12 +55,14 @@ export interface ReconcileSummary {
 	requeuedStuck: number
 	resumedPaused: number
 	sendFailures: number
+	/** Share of this month's budget already spent or reserved, 0 to 100. */
+	budgetUsedPercent: number
 }
 
 export async function reconcileReceipts(deps: { database: MaintenanceDatabase; queue: ReadQueue; photos: PhotoDeleter; now?: () => Date }): Promise<ReconcileSummary> {
 	const { database, queue, photos } = deps
 	const now = deps.now?.() ?? new Date()
-	const summary: ReconcileSummary = { abandonedUploads: 0, cleanupFailures: 0, requeuedStuck: 0, resumedPaused: 0, sendFailures: 0 }
+	const summary: ReconcileSummary = { abandonedUploads: 0, cleanupFailures: 0, requeuedStuck: 0, resumedPaused: 0, sendFailures: 0, budgetUsedPercent: 0 }
 	let remaining: number = OCR_PROCESSING.maxRequeuePerRun
 
 	// The photos go first: if S3 fails the receipt stays and the next run tries again, so a photo never outlives its receipt.
@@ -93,6 +95,7 @@ export async function reconcileReceipts(deps: { database: MaintenanceDatabase; q
 
 	// Paused receipts come back only while the month's budget has room for them, so they do not loop in and out of the queue.
 	const room = await database.budgetRoomUsd(now)
+	summary.budgetUsedPercent = Math.min(100, Math.max(0, Math.round((1 - room / OCR_BUDGET.globalMonthlyUsd) * 1000) / 10))
 	const fits = Math.min(remaining, Math.floor(room / worstCaseTicketUsd(OCR_PAGES.max)))
 	if (fits > 0) {
 		for (const ticketId of await database.findPaused(fits)) {

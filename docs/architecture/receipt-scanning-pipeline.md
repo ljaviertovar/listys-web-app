@@ -313,6 +313,8 @@ flowchart TD
 
 - `ticket_id` sirve de correlation id en la API, la metadata de S3, el mensaje de SQS y los logs estructurados de la Lambda.
 - Métricas con CloudWatch EMF, trazas con X-Ray y un dashboard por entorno.
+- Namespace `Listys/Ocr` (`workers/ocr/src/metrics.ts`): `ReceiptsCompleted`, `ReceiptsNeedsReview`, `ReceiptsFailed`, `ReceiptsPaused`, `ReceiptsRetried`, `TimeToResultMs` (desde que el mensaje entra en la cola), `PagesRead`, `PagesWithFallback`, `ReceiptCostUsd`, `CircuitOpened` (también por `Model`) y `BudgetUsedPercent`, que mide el reconciliador cada 5 minutos porque solo la base de datos suma el mes. Las líneas no llevan fotos, enlaces firmados ni texto del recibo.
+- Alarmas añadidas a las de la DLQ, la cola, los errores y los throttles: `CircuitOpen` y `Budget50Percent`, `Budget80Percent` y `Budget100Percent` (umbrales de `OCR_BUDGET.alertThresholds`). La tasa de `NEEDS_REVIEW` y la de fallback solo se muestran en el dashboard hasta fijar su umbral con el golden set.
 - Runbooks: DLQ y redrive, proveedor caído, presupuesto agotado, tickets atascados.
 
 ## 14. Configuración
