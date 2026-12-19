@@ -9,7 +9,9 @@ import { RowIcon } from '@/components/commons'
 import { MAX_TICKET_IMAGE_MB } from '@/lib/config/limits'
 import { Button } from '@/components/ui/button'
 
+import { photoRoleLabels } from './helpers/photo-roles'
 import type { PhotoPreview, PhotoRejection } from './hooks/use-photo-picker'
+import { PhotoOrderControls } from './photo-order-controls'
 import { UploadPhotoRows } from './upload-photo-rows'
 
 interface Props {
@@ -26,6 +28,7 @@ interface Props {
 	onAdd: (files: FileList | File[]) => void
 	onScan: () => void
 	onRemove: (id: string) => void
+	onMove: (id: string, step: -1 | 1) => void
 	onDismissRejection: (id: string) => void
 }
 
@@ -46,12 +49,14 @@ export function UploadTicketPhotos({
 	onAdd,
 	onScan,
 	onRemove,
+	onMove,
 	onDismissRejection,
 }: Props) {
 	const hasPhotos = previews.length > 0
 	const full = previews.length >= max
 	const asList = uploading || rejections.length > 0
 	const describedBy = [descriptionId, errorId].filter(Boolean).join(' ')
+	const roles = photoRoleLabels(previews.length)
 
 	const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
 		if (event.target.files && event.target.files.length > 0) onAdd(event.target.files)
@@ -98,6 +103,7 @@ export function UploadTicketPhotos({
 					previews={previews}
 					rejections={rejections}
 					uploading={uploading}
+					onMove={onMove}
 					onDismissRejection={onDismissRejection}
 				/>
 			) : hasPhotos ? (
@@ -106,8 +112,9 @@ export function UploadTicketPhotos({
 						{previews.map((photo, index) => (
 							<li
 								key={photo.id}
-								className='relative size-22'
+								className='flex flex-col gap-1.5'
 							>
+								<div className='relative size-22'>
 								<div className='size-full overflow-hidden rounded-2xl bg-linear-to-br from-slate-200 to-slate-300 dark:bg-muted'>
 									{/* eslint-disable-next-line @next/next/no-img-element -- a local object URL preview */}
 									<img
@@ -117,10 +124,10 @@ export function UploadTicketPhotos({
 									/>
 								</div>
 								<span
-									aria-hidden='true'
-									className='absolute bottom-1.5 left-1.5 flex h-4.5 items-center rounded-full bg-inverse/80 px-1.5 font-mono text-xs leading-none font-medium text-white tabular-nums'
+									data-testid='photo-role'
+									className='absolute bottom-1.5 left-1.5 flex h-4.5 items-center rounded-full bg-inverse/80 px-1.5 font-mono text-xs leading-none font-medium text-white tabular-nums whitespace-nowrap'
 								>
-									{index + 1}
+									{roles[index]}
 								</span>
 								<button
 									type='button'
@@ -137,6 +144,13 @@ export function UploadTicketPhotos({
 										/>
 									</span>
 								</button>
+								</div>
+								<PhotoOrderControls
+									index={index}
+									count={previews.length}
+									label={`photo ${index + 1} (${roles[index]})`}
+									onMove={step => onMove(photo.id, step)}
+								/>
 							</li>
 						))}
 						{!full ? (

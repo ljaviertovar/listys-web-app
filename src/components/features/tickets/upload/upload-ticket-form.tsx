@@ -39,7 +39,7 @@ export function UploadTicketForm({ onSuccess, initialFiles, shoppingSessionId, o
 	const [loading, setLoading] = useState(false)
 	const [scannerOpen, setScannerOpen] = useState(false)
 	const [scannerMessage, setScannerMessage] = useState<string | null>(null)
-	const { previews, rejections, addFiles, removePhoto, dismissRejection } = usePhotoPicker(MAX_IMAGES_PER_TICKET)
+	const { previews, rejections, addFiles, removePhoto, movePhoto, dismissRejection } = usePhotoPicker(MAX_IMAGES_PER_TICKET)
 	// The scanner's Photos button opens the device picker through this input, since the field's own input may be hidden.
 	const deviceInputRef = useRef<HTMLInputElement>(null)
 	const handleScannerExit = useCallback((message?: string) => {
@@ -157,6 +157,7 @@ export function UploadTicketForm({ onSuccess, initialFiles, shoppingSessionId, o
 						setScannerOpen(true)
 					}}
 					onRemove={removePhoto}
+					onMove={movePhoto}
 					onDismissRejection={dismissRejection}
 					/>
 				{scannerOpen ? (
