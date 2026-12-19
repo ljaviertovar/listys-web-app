@@ -50,14 +50,16 @@ export function createSupabaseMaintenance(connection: SupabaseConnection): Maint
 
 		async budgetRoomUsd(now) {
 			const period = `${now.toISOString().slice(0, 7)}-01`
-			const rows = await request<{ limit_usd: number; actual_usd: number; reserved_usd: number }[]>(
-				`/rest/v1/ocr_budget_periods?period_start=eq.${period}&select=limit_usd,actual_usd,reserved_usd`,
+			const rows = await request<{ actual_usd: number; reserved_usd: number }[]>(
+				`/rest/v1/ocr_budget_periods?period_start=eq.${period}&select=actual_usd,reserved_usd`,
 				{ method: 'GET' },
 				'budget period',
 			)
 			// No row yet means nothing has been spent this month.
 			if (rows.length === 0) return OCR_BUDGET.globalMonthlyUsd
-			return Math.max(0, Number(rows[0].limit_usd) - Number(rows[0].actual_usd) - Number(rows[0].reserved_usd))
+			// The limit is the configured one, not the `limit_usd` stored when the month's row was created: the worker's reservations
+			// compare against the configured limit too, so raising it takes effect for both without touching the database.
+			return Math.max(0, OCR_BUDGET.globalMonthlyUsd - Number(rows[0].actual_usd) - Number(rows[0].reserved_usd))
 		},
 
 		async resume(ticketId) {

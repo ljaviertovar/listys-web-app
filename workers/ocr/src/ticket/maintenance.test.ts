@@ -155,6 +155,14 @@ describe('createSupabaseMaintenance', () => {
 		expect(urls.filter(url => url.includes('pending_upload')).length).toBeGreaterThanOrEqual(2)
 	})
 
+	it('measures the room left in the month against the configured limit, not the one stored with the month', async () => {
+		const fetchImpl = vi.fn(async () => new Response(JSON.stringify([{ limit_usd: 1, actual_usd: 2, reserved_usd: 1 }]), { status: 200 })) as unknown as typeof fetch
+		const database = createSupabaseMaintenance({ url: 'https://example.test', serviceKey: 'key', fetchImpl })
+
+		// A stored limit of 1 would say there is no room; the configured limit (10) leaves 7 after 2 spent and 1 reserved.
+		expect(await database.budgetRoomUsd(NOW)).toBe(7)
+	})
+
 	it('rejects a ticket id that is not a UUID before building any URL', async () => {
 		const fetchImpl = vi.fn() as unknown as typeof fetch
 		const database = createSupabaseMaintenance({ url: 'https://example.test', serviceKey: 'key', fetchImpl })
