@@ -4,12 +4,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { admitFiles } from '../helpers/admit-files'
-import { classifyPhoto, isDecodablePhoto, type PhotoVerdict } from '../helpers/classify-photo'
+import { classifyPhoto, isDecodablePhoto, type PhotoRefusal } from '../helpers/classify-photo'
+import { moveItem, photoFingerprint } from '../helpers/photo-roles'
 
 export interface PhotoPreview {
 	id: string
 	file: File
 	url: string
+	/** SHA-256 of the bytes, to tell that the same photo is not added twice. */
+	fingerprint: string
 }
 
 export interface PhotoRejection {
@@ -17,7 +20,7 @@ export interface PhotoRejection {
 	name: string
 	/** Bytes, so the list can say how big the refused file was. */
 	size: number
-	reason: Exclude<PhotoVerdict, 'ok'>
+	reason: PhotoRefusal
 }
 
 /**
@@ -52,13 +55,17 @@ export function usePhotoPicker(max: number) {
 
 			const accepted: PhotoPreview[] = []
 			const refused: PhotoRejection[] = []
+			const known = new Set(previews.map(photo => photo.fingerprint))
 			for (const file of admitted) {
-				let verdict = classifyPhoto(file)
+				let verdict: PhotoRefusal | 'ok' = classifyPhoto(file)
 				if (verdict === 'ok' && !(await isDecodablePhoto(file))) verdict = 'format'
+				const fingerprint = verdict === 'ok' ? await photoFingerprint(file) : ''
+				if (verdict === 'ok' && known.has(fingerprint)) verdict = 'duplicate'
 				if (verdict === 'ok') {
+					known.add(fingerprint)
 					const url = URL.createObjectURL(file)
 					liveUrls.current.add(url)
-					accepted.push({ id: crypto.randomUUID(), file, url })
+					accepted.push({ id: crypto.randomUUID(), file, url, fingerprint })
 				} else {
 					refused.push({ id: crypto.randomUUID(), name: file.name, size: file.size, reason: verdict })
 				}
@@ -68,7 +75,7 @@ export function usePhotoPicker(max: number) {
 			// A new attempt replaces the earlier complaints instead of piling them up.
 			setRejections(refused)
 		},
-		[max, previews.length],
+		[max, previews],
 	)
 
 	const removePhoto = useCallback((id: string) => {
@@ -82,9 +89,17 @@ export function usePhotoPicker(max: number) {
 		})
 	}, [])
 
+	/** Moves a photo one place earlier (-1) or later (1); its label follows its new position. */
+	const movePhoto = useCallback((id: string, step: -1 | 1) => {
+		setPreviews(prev => {
+			const index = prev.findIndex(photo => photo.id === id)
+			return index < 0 ? prev : moveItem(prev, index, index + step)
+		})
+	}, [])
+
 	const dismissRejection = useCallback((id: string) => {
 		setRejections(prev => prev.filter(rejection => rejection.id !== id))
 	}, [])
 
-	return { previews, rejections, addFiles, removePhoto, dismissRejection }
+	return { previews, rejections, addFiles, removePhoto, movePhoto, dismissRejection }
 }
