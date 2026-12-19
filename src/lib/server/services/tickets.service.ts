@@ -509,6 +509,19 @@ export async function deleteTicket(id: string) {
   return { success: true }
 }
 
+/**
+ * A receipt's date, store, group and spending flag change only once it was read successfully. While it is queued or being
+ * read the worker may still replace what is on it, and a receipt that needs review has not been accepted yet.
+ */
+async function assertReceiptIsRead(supabase: Awaited<ReturnType<typeof createAuthenticatedClient>>['supabase'], userId: string, id: string) {
+  const { data, error } = await supabase.from('tickets').select('ocr_status').eq('id', id).eq('user_id', userId).maybeSingle()
+  if (error) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to check this receipt.')
+  if (!data) throw new ApiServiceError(404, ErrorCode.NOT_FOUND, 'Ticket not found')
+  if (data.ocr_status !== 'completed') {
+    throw new ApiServiceError(409, ErrorCode.CONFLICT, 'This receipt hasn’t been read yet, so its details can’t be changed.')
+  }
+}
+
 export async function updateTicket(id: string, data: unknown) {
   const { supabase, user } = await createAuthenticatedClient()
 
@@ -516,6 +529,24 @@ export async function updateTicket(id: string, data: unknown) {
   if (!validation.success) {
     throw new ApiServiceError(422, ErrorCode.VALIDATION_ERROR, validation.error.issues[0]?.message ?? 'Invalid payload')
   }
+
+  // Keeping a flagged receipt only clears the flag, so it is allowed in any state.
+  if ('possible_duplicate_of' in validation.data) {
+    const { data: kept, error } = await supabase.from('tickets')
+      .update({ possible_duplicate_of: null })
+      .eq('id', id)
+      .eq('user_id', user.id)
+      .select('id')
+      .maybeSingle()
+    if (error) {
+      console.error('[tickets] could not keep the receipt', { code: error.code })
+      throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to keep this receipt.')
+    }
+    if (!kept) throw new ApiServiceError(404, ErrorCode.NOT_FOUND, 'Ticket not found')
+    return { possible_duplicate_of: null }
+  }
+
+  await assertReceiptIsRead(supabase, user.id, id)
 
   if (typeof validation.data.include_in_spending === 'boolean') {
     const include = validation.data.include_in_spending
@@ -542,7 +573,8 @@ export async function updateTicket(id: string, data: unknown) {
   if (typeof validation.data.purchase_date === 'string') {
     // The flag keeps a new read of the receipt from replacing a date the person chose.
     const { data: updated, error } = await supabase.from('tickets')
-      .update({ purchase_date: validation.data.purchase_date, purchase_date_by_user: true })
+      // Choosing a date, or accepting the proposed one, also settles the "please confirm" notice.
+      .update({ purchase_date: validation.data.purchase_date, purchase_date_by_user: true, purchase_date_needs_confirmation: false })
       .eq('id', id)
       .eq('user_id', user.id)
       .select('purchase_date, purchase_date_by_user')

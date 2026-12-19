@@ -20,6 +20,11 @@ export async function updateTicketPurchaseDate(ticketId: string, purchaseDate: s
   return apiPatch<Pick<Ticket, 'purchase_date' | 'purchase_date_by_user'>>(`/api/v1/tickets/${ticketId}`, { purchase_date: purchaseDate })
 }
 
+/** Keeps a receipt that was flagged as a possible duplicate: the flag goes away and it counts like any other. */
+export async function keepTicket(ticketId: string) {
+  return apiPatch<{ possible_duplicate_of: null }>(`/api/v1/tickets/${ticketId}`, { possible_duplicate_of: null })
+}
+
 export async function updateTicketSpending(ticketId: string, include: boolean) {
   return apiPatch<Pick<Ticket, 'include_in_spending'>>(`/api/v1/tickets/${ticketId}`, { include_in_spending: include })
 }

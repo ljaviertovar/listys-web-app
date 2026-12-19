@@ -204,8 +204,8 @@ export async function refreshReceiptUpload(ticketId: string) {
 }
 
 /**
- * Sends a failed receipt back to the queue. The person gets `OCR_USER_RETRIES.max` of these; each one raises `ocr_attempts`,
- * which makes the worker treat it as a new attempt (new quota charge, new budget reservation). A receipt that is not `failed`
+ * Sends a failed receipt, or one that needs review, back to the queue. The person gets `OCR_USER_RETRIES.max` of these; each one raises `ocr_attempts`,
+ * which makes the worker treat it as a new attempt (new quota charge, new budget reservation). A receipt in any other state
  * is being read or already has a result, so there is nothing to retry.
  */
 export async function retryReceiptRead(ticketId: string) {
@@ -220,7 +220,8 @@ export async function retryReceiptRead(ticketId: string) {
   if (error) throw new ApiServiceError(500, ErrorCode.INTERNAL_ERROR, 'Unable to check this receipt.')
   if (!ticket || ticket.image_storage !== 's3') throw NOT_AVAILABLE()
 
-  if (ticket.ocr_status !== 'failed') {
+  const from = ticket.ocr_status
+  if (from !== 'failed' && from !== 'needs_review') {
     throw new ApiServiceError(409, ErrorCode.CONFLICT, 'This receipt is not waiting for a retry. Please refresh its status.')
   }
   const attempts = ticket.ocr_attempts ?? 0
@@ -234,7 +235,7 @@ export async function retryReceiptRead(ticketId: string) {
     .update({ ocr_status: 'queued', ocr_attempts: attempts + 1, ocr_error: null, claimed_until: null })
     .eq('id', ticket.id)
     .eq('user_id', user.id)
-    .eq('ocr_status', 'failed')
+    .eq('ocr_status', from)
     .eq('ocr_attempts', attempts)
     .select('id')
     .maybeSingle()
@@ -245,7 +246,7 @@ export async function retryReceiptRead(ticketId: string) {
     await enqueueRead(ticket.id)
   } catch {
     // The retry was not used if nothing was queued; if this also fails the reconciler re-sends the stale queued receipt.
-    await supabase.from('tickets').update({ ocr_status: 'failed', ocr_attempts: attempts }).eq('id', ticket.id).eq('user_id', user.id).eq('ocr_status', 'queued')
+    await supabase.from('tickets').update({ ocr_status: from, ocr_attempts: attempts }).eq('id', ticket.id).eq('user_id', user.id).eq('ocr_status', 'queued')
     console.error('[receipt-upload] Could not queue the receipt for a retry')
     throw new ApiServiceError(503, ErrorCode.INTERNAL_ERROR, 'Unable to start reading this receipt. Please try again.')
   }

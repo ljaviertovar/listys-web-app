@@ -110,6 +110,18 @@ describe('retryReceiptRead', () => {
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ ocr_status: 'queued', ocr_attempts: 1 }))
   })
 
+  it('reads a receipt that needs review again, and puts it back in that state if nothing could be queued', async () => {
+    const review = { ...failed, ocr_status: 'needs_review' }
+    const supabase = signIn({ tickets: [{ data: review, error: null }, { data: { id: TICKET }, error: null }] })
+    await expect(retryReceiptRead(TICKET)).resolves.toEqual({ success: true })
+    expect(vi.mocked(supabase.from).mock.results[1].value.eq).toHaveBeenCalledWith('ocr_status', 'needs_review')
+
+    vi.mocked(enqueueRead).mockRejectedValueOnce(new Error('sqs down'))
+    const second = signIn({ tickets: [{ data: review, error: null }, { data: { id: TICKET }, error: null }, { data: null, error: null }] })
+    await expect(retryReceiptRead(TICKET)).rejects.toMatchObject({ status: 503 })
+    expect(vi.mocked(second.from).mock.results[2].value.update).toHaveBeenCalledWith({ ocr_status: 'needs_review', ocr_attempts: 0 })
+  })
+
   it('stops offering the retry after the third one and sends nothing', async () => {
     const supabase = signIn({ tickets: [{ data: { ...failed, ocr_attempts: 3 }, error: null }] })
 

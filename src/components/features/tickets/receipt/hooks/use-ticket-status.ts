@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react'
 
 import { createClient } from '@/lib/supabase/client'
 
-import type { TicketStatus } from '../../helpers/ticket-status'
+import { isTerminalTicketStatus, type TicketStatus } from '../../helpers/ticket-status'
 import { applyTicketStatusUpdate } from '../helpers/ticket-status-update'
 
 interface UseTicketStatusOptions {
 	ticketId: string
 	initialStatus: TicketStatus
-	/** Called once, when the receipt first reaches a terminal status (read or failed), so the page can load what it produced. */
+	/** Called once, when the receipt first reaches a terminal status (read, failed or needing review), so the page can load what it produced. */
 	onTerminal?: (status: TicketStatus) => void
 }
 
@@ -27,7 +27,7 @@ export function useTicketStatus({ ticketId, initialStatus, onTerminal }: UseTick
 	useEffect(() => {
 		// If the server already sent a terminal status, no need to poll
 		// An incomplete upload waits for the person, not for the reader: nothing changes until they add the photos.
-		if (initialStatus === 'completed' || initialStatus === 'failed' || initialStatus === 'incomplete') return
+		if (isTerminalTicketStatus(initialStatus) || initialStatus === 'incomplete') return
 		if (!ticketId) return
 		hasRefreshed.current = false
 

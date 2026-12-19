@@ -511,6 +511,9 @@ export type Database = {
           include_in_spending: boolean
           purchase_date: string | null
           purchase_date_by_user: boolean
+          purchase_date_needs_confirmation: boolean
+          possible_duplicate_of: string | null
+          review_reason: string | null
           ocr_attempts: number
           ocr_error: string | null
           ocr_status: Database["public"]["Enums"]["ocr_status"] | null
@@ -537,6 +540,9 @@ export type Database = {
           include_in_spending?: boolean
           purchase_date?: string | null
           purchase_date_by_user?: boolean
+          purchase_date_needs_confirmation?: boolean
+          possible_duplicate_of?: string | null
+          review_reason?: string | null
           ocr_attempts?: number
           ocr_error?: string | null
           ocr_status?: Database["public"]["Enums"]["ocr_status"] | null
@@ -563,6 +569,9 @@ export type Database = {
           include_in_spending?: boolean
           purchase_date?: string | null
           purchase_date_by_user?: boolean
+          purchase_date_needs_confirmation?: boolean
+          possible_duplicate_of?: string | null
+          review_reason?: string | null
           ocr_attempts?: number
           ocr_error?: string | null
           ocr_status?: Database["public"]["Enums"]["ocr_status"] | null

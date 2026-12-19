@@ -98,6 +98,8 @@ export function useTicketPurchaseDate({ ticketId, shownDay, today, countsInSpend
 		error,
 		savedMessage,
 		canRetry: failedDay !== null,
+		/** Accepts the day shown as the purchase date: it becomes the person's choice and the notice goes away. */
+		confirm: () => save(shownDay),
 		choose,
 		flush,
 		retry: () => {

@@ -26,6 +26,8 @@ interface Props {
 	itemsFound?: boolean
 	/** When given, the card also holds the receipt's purchase date, editable under the store. */
 	purchaseDate?: PurchaseDateInfo
+	/** The receipt was not read successfully (yet): store and date show disabled, because the server refuses the change. */
+	locked?: boolean
 	onStoreUpdated?: () => void
 }
 
@@ -34,7 +36,7 @@ interface Props {
  * to save as a new store, or a store to choose, and the purchase date to check or correct. Optional: nothing else on the
  * receipt waits for either.
  */
-export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, itemsFound = true, purchaseDate, onStoreUpdated }: Props) {
+export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, itemsFound = true, purchaseDate, locked = false, onStoreUpdated }: Props) {
 	const state = getTicketStoreState({ store, store_suggestion: storeSuggestion, store_name: storeName })
 	const actions = useTicketStore(ticketId, onStoreUpdated)
 	const busy = actions.pending !== null
@@ -111,6 +113,31 @@ export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, i
 				</Button>
 			)
 			break
+	}
+
+	if (locked) {
+		return (
+			<Card size='receipt' role='region' data-testid='ticket-store-card' data-state='locked' aria-labelledby={`${ticketId}-store-title`}>
+				<div className='flex flex-col gap-2'>
+					<div className='flex items-center gap-3'>
+						<RowIcon icon={Store03Icon} tone='store' size='lg' />
+						<div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+							<h2 id={`${ticketId}-store-title`} className='font-display text-base leading-normal font-semibold'>Store and purchase date</h2>
+							<p className='text-sm leading-5 text-muted-foreground'>You can change them once the receipt is read.</p>
+						</div>
+					</div>
+					<Button type='button' variant='secondary' size='lg' disabled>
+						Choose Store
+					</Button>
+					{purchaseDate ? (
+						<>
+							<Separator />
+							<PurchaseDateField ticketId={ticketId} {...purchaseDate} disabled />
+						</>
+					) : null}
+				</div>
+			</Card>
+		)
 	}
 
 	// "Where was this?" is for a name that matches none of the user's stores; both of its buttons open it.

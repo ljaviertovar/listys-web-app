@@ -3,13 +3,16 @@ import { notFound, redirect } from 'next/navigation'
 import { PageContainer } from '@/components/app'
 import {
 	ReceiptTicketHeader,
+	TicketDuplicateNotice,
 	TicketIncompleteUpload,
+	TicketNeedsReview,
 	TicketReview,
 	TicketSpendingCard,
 	TicketStatusChip,
 	TicketStoreCard,
 	TicketSummaryCard,
 	TicketUnreadableState,
+	canEditReceiptDetails,
 	hasRecordedReceiptTotal,
 	isReadWithoutItems,
 	isStandaloneReceipt,
@@ -71,6 +74,8 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 	const receiptStatus = toTicketStatus(ticket.ocr_status, ticketItems.length)
 	// Photos that never arrived have nothing to show; the screen for an incomplete upload asks for them again.
 	const isIncomplete = receiptStatus === 'incomplete'
+	// A read the reader did not accept: the receipt says why and offers only to read it again.
+	const needsReview = receiptStatus === 'needs_review'
 	const imagePaths: string[] = isIncomplete
 		? []
 		: storedPaths && storedPaths.length > 0
@@ -84,6 +89,15 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 	// A read that failed and a read that found no lines share one screen: the receipt gave nothing to review.
 	const isUnreadable = receiptStatus === 'failed'
 	const readWithoutItems = isReadWithoutItems(ticket.ocr_status, ticketItems.length)
+	// Date, store and spending change only after a successful read (the server answers 409 otherwise), so they show disabled until then.
+	const detailsLocked = !canEditReceiptDetails(receiptStatus) && !readWithoutItems && !isUnreadable && !isIncomplete
+	const purchaseDateInfo = {
+		day: ticket.purchase_date ?? null,
+		byUser: ticket.purchase_date_by_user === true,
+		needsConfirmation: ticket.purchase_date_needs_confirmation === true,
+		uploadedAt: ticket.created_at,
+		countsInSpending: ticket.include_in_spending === true && isStandaloneReceipt(ticket),
+	}
 	const itemsRead = readWithoutItems ? 0 : extractedItemsCount
 	const categoriesRead = new Set(ticketItems.map(item => item.category?.trim() || 'Other')).size
 	const headerFacts =
@@ -96,7 +110,7 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 				]
 			: isUnreadable
 				? [`${imagePaths.length} ${imagePaths.length === 1 ? 'photo' : 'photos'}`]
-				: isIncomplete
+				: isIncomplete || needsReview
 					? [`${ticket.page_count ?? 0} ${ticket.page_count === 1 ? 'photo' : 'photos'}`]
 					: []
 
@@ -133,17 +147,27 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 					receiptDate={uploadedAt ? formatDate(uploadedAt) : null}
 					attachedSession={ticket.shopping_session ?? null}
 					before={
-						!isUnreadable && !isIncomplete && isStandaloneReceipt(ticket) ? (
-							<TicketSpendingCard
-								ticketId={ticketId}
-								included={ticket.include_in_spending === true}
-								hasTotal={hasRecordedReceiptTotal(ticket.total_amount)}
-							/>
+						ticket.possible_duplicate_of || (!isUnreadable && !isIncomplete && isStandaloneReceipt(ticket)) ? (
+							<div className='flex flex-col gap-4'>
+								{ticket.possible_duplicate_of ? (
+									<TicketDuplicateNotice ticketId={ticketId} otherTicketId={ticket.possible_duplicate_of} />
+								) : null}
+								{!isUnreadable && !isIncomplete && isStandaloneReceipt(ticket) ? (
+									<TicketSpendingCard
+										ticketId={ticketId}
+										included={ticket.include_in_spending === true}
+										hasTotal={hasRecordedReceiptTotal(ticket.total_amount)}
+										disabled={detailsLocked}
+									/>
+								) : null}
+							</div>
 						) : null
 					}
 					unreadable={
 						isIncomplete ? (
 							<TicketIncompleteUpload ticketId={ticketId} createdAt={ticket.created_at} />
+						) : needsReview ? (
+							<TicketNeedsReview ticketId={ticketId} reason={ticket.review_reason ?? null} />
 						) : isUnreadable ? (
 							<TicketUnreadableState
 								ocrError={ocrError}
@@ -164,19 +188,23 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 								storeSuggestion={storeSuggestion ?? null}
 								storeName={ticket.store_name}
 								itemsFound={ticketItems.length > 0}
-								purchaseDate={{
-									day: ticket.purchase_date ?? null,
-									byUser: ticket.purchase_date_by_user === true,
-									uploadedAt: ticket.created_at,
-									countsInSpending: ticket.include_in_spending === true && isStandaloneReceipt(ticket),
-								}}
+								purchaseDate={purchaseDateInfo}
+							/>
+						) : detailsLocked ? (
+							<TicketStoreCard
+								ticketId={ticketId}
+								store={null}
+								storeSuggestion={null}
+								storeName={null}
+								purchaseDate={purchaseDateInfo}
+								locked
 							/>
 						) : null
 					}
 				>
-					{isUnreadable || isIncomplete ? null : (
+					{isUnreadable || isIncomplete || needsReview ? null : (
 						<TicketSummaryCard
-							ticket={{ ...ticket, ocr_status: receiptStatus }}
+							ticket={{ ...ticket, ocr_status: receiptStatus === 'paused' ? 'paused_budget' : receiptStatus }}
 							itemsCount={extractedItemsCount}
 							pricedItemsCount={pricedItemsCount}
 							total={sumLineTotals(ticketItems)}
