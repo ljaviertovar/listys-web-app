@@ -29,6 +29,8 @@ export interface PageReaderOptions {
 	models?: readonly ModelConfig[]
 	generate?: GenerateAnswer
 	breaker?: CircuitBreaker
+	/** Called when a model's circuit opens, so the worker can say so in its metrics. */
+	onCircuitOpen?: (model: string) => void
 	pageBudgetMs?: number
 	now?: () => number
 }
@@ -83,7 +85,7 @@ export function createPageReader(options: PageReaderOptions = {}) {
 				}
 				if (!isWithinBounds(answer.output)) {
 					// The model answered and was billed, but with too many lines or a confidence outside 0..1.
-					breaker.recordFailure(model.model)
+					if (breaker.recordFailure(model.model)) options.onCircuitOpen?.(model.model)
 					attempts.push({ ...attempt, outcome: 'invalid_output' })
 					lastFailure = 'invalid_output'
 					continue
@@ -94,7 +96,7 @@ export function createPageReader(options: PageReaderOptions = {}) {
 			} catch (error) {
 				const failure = classifyModelError(error)
 				// Credentials and rejected requests say nothing about the model's health, so they do not open its circuit.
-				if (failure !== 'fatal') breaker.recordFailure(model.model)
+				if (failure !== 'fatal' && breaker.recordFailure(model.model)) options.onCircuitOpen?.(model.model)
 				// The provider billed the tokens of an invalid answer too, but the SDK error does not carry them: it is
 				// recorded as free and the monthly reconciliation against the provider's invoice absorbs the gap.
 				attempts.push({ model: model.model, outcome: failure, latencyMs: now() - attemptStartedAt, inputTokens: 0, outputTokens: 0, costUsd: 0 })

@@ -35,9 +35,12 @@ export class CircuitBreaker {
 		this.openUntil.delete(key)
 	}
 
-	recordFailure(key: string): void {
+	/** `true` when this failure opened the circuit. */
+	recordFailure(key: string): boolean {
 		const count = (this.failures.get(key) ?? 0) + 1
 		this.failures.set(key, count)
-		if (count >= this.options.failureThreshold) this.openUntil.set(key, this.now() + this.options.cooldownMs)
+		if (count < this.options.failureThreshold) return false
+		this.openUntil.set(key, this.now() + this.options.cooldownMs)
+		return true
 	}
 }

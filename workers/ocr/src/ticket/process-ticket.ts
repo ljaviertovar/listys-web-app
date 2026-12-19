@@ -20,6 +20,15 @@ export interface ProcessDependencies {
 	/** ISO 3166 alpha-2 country of the person, as a hint for number and date formats. */
 	countryCode?: string | null
 	expectedCurrency?: string | null
+	/** Told once per receipt that reached the models, for the metrics. */
+	report?: (read: ReadReport) => void
+}
+
+export interface ReadReport {
+	pages: number
+	/** Pages that needed more than one model attempt. */
+	pagesWithFallback: number
+	costUsd: number
 }
 
 export type ProcessOutcome = 'skipped' | 'paused' | 'completed' | 'needs_review' | 'failed'
@@ -94,6 +103,7 @@ export async function processTicket(ticketId: string, deps: ProcessDependencies)
 		),
 	)
 	const cost = sumCost(results)
+	deps.report?.({ pages: results.length, pagesWithFallback: results.filter(result => result.attempts.length > 1).length, costUsd: cost.actualUsd })
 
 	const failed = results.find(result => !result.ok)
 	if (failed && !failed.ok) {

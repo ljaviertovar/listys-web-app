@@ -90,10 +90,14 @@ describe('createPageReader', () => {
 			if (call.model === primary.model) throw httpError(503)
 			return answer()
 		}
-		const readPage = createPageReader({ generate, breaker, now: () => clock })
+		const opened: string[] = []
+		const readPage = createPageReader({ generate, breaker, now: () => clock, onCircuitOpen: model => opened.push(model) })
 
 		await readPage(input)
+		expect(opened).toEqual([])
 		await readPage(input)
+		// The second failure in a row opens it, and the worker reports it once.
+		expect(opened).toEqual([primary.model])
 		calls.length = 0
 		const whileOpen = await readPage(input)
 		clock += 61_000
