@@ -30,8 +30,8 @@ vacío o solo con espacios se trata como ausente.
 ### Requirement: OCR extracts the store name from the receipt header
 
 La lectura de un recibo SHALL intentar obtener el nombre de la tienda impreso en la cabecera, en la misma petición al
-proveedor que ya extrae los artículos, sin peticiones adicionales. En recibos de varias fotos SHALL buscarlo en la
-primera foto. El nombre extraído SHALL guardarse como texto crudo del recibo cuando el recibo aún no tiene uno.
+proveedor que ya extrae los artículos de cada foto, sin peticiones adicionales. En recibos de varias fotos SHALL buscarlo en la
+primera foto y, si no aparece, en la última. El nombre extraído SHALL guardarse como texto crudo del recibo cuando el recibo aún no tiene uno.
 
 #### Scenario: Header with a store name
 
@@ -41,7 +41,12 @@ primera foto. El nombre extraído SHALL guardarse como texto crudo del recibo cu
 #### Scenario: Long receipt in several photos
 
 - **WHEN** se lee un recibo de tres fotos y solo la primera muestra la cabecera
-- **THEN** el nombre crudo se toma de la primera foto y el número de peticiones al proveedor es el mismo que antes del cambio
+- **THEN** el nombre crudo se toma de la primera foto y se hace una sola petición al proveedor por foto
+
+#### Scenario: Store name only at the footer
+
+- **WHEN** se lee un recibo de dos fotos cuya primera foto no muestra la tienda y la última la imprime al pie
+- **THEN** el nombre crudo se toma de la última foto
 
 #### Scenario: Re-reading keeps an existing name
 
