@@ -16,7 +16,7 @@
 
 ## 3. Data model and RPCs
 
-- [ ] 3.1 Write additive migrations: new `ocr_status` values; `tickets` columns (`image_storage`, `page_count`, `review_reason`, `purchase_date_needs_confirmation`, `possible_duplicate_of`, `currency`, `extractor_version`, `claimed_until`); tables `ticket_pages`, `extraction_attempts`, `ocr_user_usage` and `ocr_budget_periods` with RLS; review explicitly that nothing removes records; verify the migration applies locally and `pnpm gen:types` updates the types.
+- [x] 3.1 Write additive migrations: new `ocr_status` values; `tickets` columns (`image_storage`, `page_count`, `review_reason`, `purchase_date_needs_confirmation`, `possible_duplicate_of`, `currency`, `extractor_version`, `claimed_until`); tables `ticket_pages`, `extraction_attempts`, `ocr_user_usage` and `ocr_budget_periods` with RLS; review explicitly that nothing removes records; verify the migration applies locally and `pnpm gen:types` updates the types.
 - [x] 3.2 Implement the RPCs `consume_ocr_user_quota`, `claim_ticket_extraction`, `reserve_ocr_budget`, `settle_ocr_budget` and `complete_ticket_extraction` (single transaction; keeps `purchase_date_by_user` and an existing store name; execution granted only to the worker role); verify by calling them against the local database.
 - [x] 3.3 Add one integration test against local Postgres for the RPCs: double delivery leaves one set of lines and one budget charge, a failure midway keeps the previous lines, and parallel reservations never exceed the limit. Protects: state/concurrency guarantee and wrong money.
 
