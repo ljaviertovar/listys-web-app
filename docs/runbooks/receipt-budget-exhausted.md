@@ -12,7 +12,7 @@ The reconciler also publishes `BudgetUsedPercent`, which the three alarms read: 
 
 1. **Look before spending more.** Dashboard: "Monthly AI budget used" and "Cost per receipt". A cost per receipt far above normal means retries, many pages or a fallback to an expensive model: find out why before raising anything. The reconciler log (`reconciled` event) shows `budgetUsedPercent` and how many receipts it resumed.
 2. **At 50 % or 80 % before mid-month:** nothing breaks yet. Check the trend and decide whether to raise the limit.
-3. **At 100 %, to let people continue this month:** raise `OCR_BUDGET.globalMonthlyUsd` and deploy through the normal flow. The current month's row in `ocr_budget_periods` keeps the limit it was created with, and the reconciler reads that row to decide how many paused receipts to resume, so it also needs `limit_usd` raised. That is a write to the hosted database: it needs the release owner's explicit go-ahead naming the target project, and it must be an `UPDATE` of that single row, never a delete or a reset.
+3. **At 100 %, to let people continue this month:** raise `OCR_BUDGET.globalMonthlyUsd` and deploy through the normal flow. Nothing in the database needs to change: both the worker's reservations and the reconciler's count of room use the configured limit (the `limit_usd` stored with the month's row is only informative).
 4. **After the change:** within 5 to 10 minutes the reconciler resumes the paused receipts (up to the room left). Check they leave "Waiting" and that `BudgetUsedPercent` goes down in proportion to the new limit.
 5. **If you do nothing:** paused receipts wait and are read after the budget renews. The cards say "Waiting" and the people are not asked to retry.
 
@@ -23,4 +23,4 @@ The reconciler also publishes `BudgetUsedPercent`, which the three alarms read: 
 
 ## Rehearsed in staging
 
-The alarms were exercised with a synthetic `BudgetUsedPercent` of 55 on 2026-12-19: `Budget50Percent` fired and `Budget80Percent` stayed `OK`. Raising the limit and the paused-receipts resumption were **not** rehearsed end to end.
+The alarms were exercised with a synthetic `BudgetUsedPercent` of 55 on 2026-12-19: `Budget50Percent` fired and `Budget80Percent` stayed `OK`. Raising the limit and the paused-receipts resumption were **not** rehearsed end to end; the reconciler's use of the configured limit is covered by a unit test.
