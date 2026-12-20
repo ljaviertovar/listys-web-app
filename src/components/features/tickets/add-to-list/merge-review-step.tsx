@@ -215,22 +215,23 @@ function ReviewRow({
 	return (
 		<li
 			data-testid='merge-review-row'
-			className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-2xl bg-muted px-3 py-2.5'
+			className='flex min-w-0 flex-col gap-2 rounded-2xl bg-muted px-3 py-2.5'
 		>
-			<div className='flex min-w-0 flex-1 flex-col'>
+			<div className='flex min-w-0 flex-col'>
 				<span className='break-words text-sm font-medium'>{name}</span>
 				<span className='text-xs leading-normal text-muted-foreground dark:text-muted-foreground'>{outcome}</span>
 			</div>
-			<div className='flex min-w-0 flex-wrap justify-end gap-2'>
+			<div className='flex min-w-0 flex-wrap gap-2'>
 				{suggestedItem ? (
 					<Button
 						type='button'
 						size='lg'
 						disabled={disabled}
 						onClick={onLinkSuggestion}
+						className='max-w-full'
 						aria-label={`Link to ${formatItemName(suggestedItem.name)}`}
 					>
-						Link to “{formatItemName(suggestedItem.name)}”
+						<span className='min-w-0 truncate'>Link to “{formatItemName(suggestedItem.name)}”</span>
 					</Button>
 				) : null}
 				<Button

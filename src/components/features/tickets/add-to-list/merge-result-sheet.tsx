@@ -70,7 +70,7 @@ export function MergeResultSheet({ outcome, receipt, onRetry, onClose }: MergeRe
 				) : null}
 				<div className='flex flex-col-reverse gap-2 sm:grid sm:grid-cols-2'>
 					<Button type='button' size='default' onClick={() => (outcome.baseListId ? router.push(`/base-lists/${outcome.baseListId}/edit`) : close())}>View List</Button>
-					<Button type='button' variant='ghost' size='default' onClick={() => router.push('/tickets')}>Back to Receipts</Button>
+					<Button type='button' variant='outline' size='default' onClick={() => router.push('/tickets')}>Back to Receipts</Button>
 				</div>
 			</div>
 		</SheetDialog>

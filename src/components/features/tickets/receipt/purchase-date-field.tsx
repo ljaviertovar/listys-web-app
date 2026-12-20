@@ -5,7 +5,7 @@ import { useId, useState } from 'react'
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
 import { Alert02Icon, Calendar03Icon, Edit02Icon, Loading03Icon, Note01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 
-import { FormField } from '@/components/commons'
+import { FormField, RowIcon } from '@/components/commons'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -30,6 +30,7 @@ interface PurchaseDateFieldProps extends PurchaseDateInfo {
 	ticketId: string
 	/** The receipt was not read successfully (yet): the day cannot be changed. */
 	disabled?: boolean
+	embedded?: boolean
 }
 
 /** A calendar day (YYYY-MM-DD) as a local Date, so the calendar shows that day whatever the time zone. */
@@ -50,7 +51,7 @@ function dateToDay(date: Date): string {
  * receipt, not found (the upload date stands in) or set by the person. The day is picked on a calendar (shadcn Popover and
  * Calendar), limited to the range the server accepts.
  */
-export function PurchaseDateField({ ticketId, day, byUser, uploadedAt, needsConfirmation = false, countsInSpending, disabled = false }: PurchaseDateFieldProps) {
+export function PurchaseDateField({ ticketId, day, byUser, uploadedAt, needsConfirmation = false, countsInSpending, disabled = false, embedded = false }: PurchaseDateFieldProps) {
 	const triggerId = useId()
 	const statusId = `${triggerId}-status`
 	const [open, setOpen] = useState(false)
@@ -60,12 +61,12 @@ export function PurchaseDateField({ ticketId, day, byUser, uploadedAt, needsConf
 	const { value, saving, error, savedMessage, canRetry, choose, confirm, retry } = useTicketPurchaseDate({ ticketId, shownDay, today, countsInSpending })
 	const weekday = weekdayOfDay(value)
 	const label = value
-		? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`))
+		? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC', weekday: embedded && day ? 'short' : undefined }).format(new Date(`${value}T00:00:00Z`))
 		: 'Pick a date'
 
 	let tone = 'text-muted-foreground'
 	let icon: IconSvgElement = Note01Icon
-	let message: ReactNode = 'Read from the receipt.'
+	let message: ReactNode = embedded ? 'Read from the receipt' : 'Read from the receipt.'
 	const askToConfirm = needsConfirmation && !byUser && !!day && !disabled
 	if (disabled) {
 		message = 'You can change the date once the receipt is read.'
@@ -94,7 +95,7 @@ export function PurchaseDateField({ ticketId, day, byUser, uploadedAt, needsConf
 		)
 	} else if (byUser) {
 		icon = Edit02Icon
-		message = 'Set by you.'
+		message = embedded ? 'Set by you' : 'Set by you.'
 	}
 	// The weekday is for checking the day against the paper; it only goes with a day that is a real one on the receipt.
 	const showWeekday = weekday && day && !saving && !savedMessage && !disabled
@@ -102,14 +103,15 @@ export function PurchaseDateField({ ticketId, day, byUser, uploadedAt, needsConf
 	// An error takes the place of the status line (FormField shows one or the other).
 	const status = (
 		<span id={statusId} role='status' className={`flex items-start gap-1.5 ${tone}`}>
-			<HugeiconsIcon
+			{!embedded ? <HugeiconsIcon
 				icon={icon}
 				strokeWidth={1.8}
 				aria-hidden='true'
 				className={`mt-0.5 size-4 shrink-0 ${saving ? 'animate-spin motion-reduce:animate-none' : ''}`}
-			/>
+			/> : null}
 			<span>
-				{showWeekday ? `${weekday} · ` : null}
+				{embedded ? 'Purchase date · ' : null}
+				{showWeekday && !embedded ? `${weekday} · ` : null}
 				{message}
 			</span>
 		</span>
@@ -121,37 +123,53 @@ export function PurchaseDateField({ ticketId, day, byUser, uploadedAt, needsConf
 		choose(dateToDay(next))
 	}
 
+	const picker = (
+		<Popover open={open} onOpenChange={setOpen}>
+			<PopoverTrigger asChild>
+				<Button
+					id={triggerId}
+					type='button'
+					variant={embedded ? 'ghost' : 'field'}
+					size={embedded ? 'icon-xl' : 'lg'}
+					data-empty={!value}
+					disabled={disabled}
+					aria-label={embedded ? 'Edit purchase date' : undefined}
+					aria-invalid={error ? true : undefined}
+					aria-describedby={error ? `${triggerId}-error` : statusId}
+					className={embedded ? undefined : 'w-full'}
+				>
+					<HugeiconsIcon icon={embedded ? Edit02Icon : Calendar03Icon} strokeWidth={1.6} aria-hidden='true' />
+					{embedded ? null : label}
+				</Button>
+			</PopoverTrigger>
+			<PopoverContent variant='calendar' align={embedded ? 'end' : 'start'}>
+				<Calendar
+					mode='single'
+					selected={value ? dayToDate(value) : undefined}
+					onSelect={pick}
+					defaultMonth={value ? dayToDate(value) : dayToDate(today)}
+					disabled={[{ after: dayToDate(today) }, { before: dayToDate(EARLIEST_PURCHASE_DAY) }]}
+				/>
+			</PopoverContent>
+		</Popover>
+	)
+
 	return (
 		<div data-testid='purchase-date-field' className='flex flex-col gap-2'>
-			<FormField htmlFor={triggerId} label='Purchase date' hint={status} error={error} testId='purchase-date-input-field'>
-				<Popover open={open} onOpenChange={setOpen}>
-					<PopoverTrigger asChild>
-						<Button
-							id={triggerId}
-							type='button'
-							variant='field'
-							size='lg'
-							data-empty={!value}
-							disabled={disabled}
-							aria-invalid={error ? true : undefined}
-							aria-describedby={error ? `${triggerId}-error` : statusId}
-							className='w-full'
-						>
-							<HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.6} aria-hidden='true' />
-							{label}
-						</Button>
-					</PopoverTrigger>
-					<PopoverContent variant='calendar' align='start'>
-						<Calendar
-							mode='single'
-							selected={value ? dayToDate(value) : undefined}
-							onSelect={pick}
-							defaultMonth={value ? dayToDate(value) : dayToDate(today)}
-							disabled={[{ after: dayToDate(today) }, { before: dayToDate(EARLIEST_PURCHASE_DAY) }]}
-						/>
-					</PopoverContent>
-				</Popover>
-			</FormField>
+			{embedded ? (
+				<div className='flex items-center gap-3'>
+					<RowIcon icon={Calendar03Icon} tone='primary' size='md' />
+					<div className='min-w-0 flex-1 text-xs'>
+						<p className='font-display text-sm font-semibold'>{label}</p>
+						{error ? <p id={`${triggerId}-error`} role='alert' className='text-feedback-error'>{error}</p> : status}
+					</div>
+					{picker}
+				</div>
+			) : (
+				<FormField htmlFor={triggerId} label='Purchase date' hint={status} error={error} testId='purchase-date-input-field'>
+					{picker}
+				</FormField>
+			)}
 			{askToConfirm && !saving && !savedMessage ? (
 				<Button type='button' variant='secondary' size='lg' className='self-start' onClick={confirm} data-testid='purchase-date-confirm'>
 					Confirm This Date

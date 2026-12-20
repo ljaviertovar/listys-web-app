@@ -2,13 +2,14 @@
 
 import { useRef, useState, type CSSProperties } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Add01Icon, ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, MinusSignIcon } from '@hugeicons/core-free-icons'
+import { Add01Icon, ArrowExpand01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowShrink01Icon, Cancel01Icon, MinusSignIcon } from '@hugeicons/core-free-icons'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useDialogFocus } from '@/hooks'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import type { TicketItem } from '@/types'
+import { cn } from '@/utils'
 
 import { TicketItemsList, type TicketItemsTriage } from './ticket-items-list'
 import { TicketPhotoPane } from '../photo/ticket-photo-pane'
@@ -46,6 +47,7 @@ const KEY_SPLIT_STEP = 0.05
 export function TicketCompareDialog({ open, onOpenChange, title, urls, view, items, selection, canSelect, onAddToList, triage, breakdown, saving = false }: Props) {
 	// `null` keeps the default of each layout (38% of the height on a phone, 60% of the width beside the list).
 	const [split, setSplit] = useState<number | null>(null)
+	const [photoExpanded, setPhotoExpanded] = useState(false)
 	const sideBySide = useMediaQuery('(min-width: 64rem)')
 	const containerRef = useRef<HTMLDivElement>(null)
 	const titleRef = useRef<HTMLHeadingElement>(null)
@@ -65,7 +67,10 @@ export function TicketCompareDialog({ open, onOpenChange, title, urls, view, ite
 	return (
 		<Dialog
 			open={open}
-			onOpenChange={onOpenChange}
+			onOpenChange={nextOpen => {
+				if (!nextOpen) setPhotoExpanded(false)
+				onOpenChange(nextOpen)
+			}}
 		>
 			<DialogContent
 				hideClose
@@ -103,7 +108,7 @@ export function TicketCompareDialog({ open, onOpenChange, title, urls, view, ite
 					</DialogClose>
 				</div>
 				<DialogDescription className='sr-only'>
-					The receipt photo and its extracted items side by side. Drag the handle or use the arrow keys to resize them.
+					The receipt photo and its extracted items side by side. Drag the handle or use the arrow keys to resize them, or expand the photo to fill the viewer.
 				</DialogDescription>
 
 				<div
@@ -111,7 +116,10 @@ export function TicketCompareDialog({ open, onOpenChange, title, urls, view, ite
 					className='flex min-h-0 flex-1 flex-col lg:flex-row'
 				>
 					<div
-						className='relative flex min-h-0 min-w-0 shrink-0 basis-[var(--split,38%)] flex-col bg-ink lg:basis-[var(--split,60%)]'
+						className={cn(
+							'relative flex min-h-0 min-w-0 flex-col bg-ink',
+							photoExpanded ? 'flex-1' : 'shrink-0 basis-[var(--split,38%)] lg:basis-[var(--split,60%)]',
+						)}
 						style={split === null ? undefined : ({ '--split': `${split * 100}%` } as CSSProperties)}
 					>
 						<TicketPhotoPane
@@ -158,6 +166,20 @@ export function TicketCompareDialog({ open, onOpenChange, title, urls, view, ite
 							) : null}
 							<Button
 								type='button'
+								aria-label={photoExpanded ? 'Show extracted items' : 'Expand receipt photo'}
+								disabled={!photoExpanded && !urls[view.index]}
+								onClick={() => setPhotoExpanded(expanded => !expanded)}
+								variant='viewer'
+								size='icon-xl'
+							>
+								<HugeiconsIcon
+									icon={photoExpanded ? ArrowShrink01Icon : ArrowExpand01Icon}
+									strokeWidth={1.8}
+									className='size-5'
+								/>
+							</Button>
+							<Button
+								type='button'
 								aria-label='Zoom Out'
 								disabled={view.zoom <= MIN_ZOOM}
 								onClick={view.zoomOut}
@@ -172,9 +194,12 @@ export function TicketCompareDialog({ open, onOpenChange, title, urls, view, ite
 							</Button>
 							<Button
 								type='button'
-								aria-label='Zoom In'
-								disabled={view.zoom >= MAX_ZOOM}
-								onClick={view.zoomIn}
+								aria-label={view.zoom >= MAX_ZOOM && !photoExpanded ? 'Zoom in to full screen' : 'Zoom In'}
+								disabled={!urls[view.index] || (photoExpanded && view.zoom >= MAX_ZOOM)}
+								onClick={() => {
+									if (view.zoom >= MAX_ZOOM) setPhotoExpanded(true)
+									else view.zoomIn()
+								}}
 								variant='viewer'
 									size='icon-xl'
 							>
@@ -210,12 +235,12 @@ export function TicketCompareDialog({ open, onOpenChange, title, urls, view, ite
 							else return
 							event.preventDefault()
 						}}
-						className='-mb-px flex h-7 shrink-0 cursor-row-resize touch-none items-center justify-center rounded-t-3xl bg-card focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none lg:mb-0 lg:-mr-px lg:h-auto lg:w-4 lg:cursor-col-resize lg:rounded-none'
+						className={cn(photoExpanded ? 'hidden' : 'flex', '-mb-px h-7 shrink-0 cursor-row-resize touch-none items-center justify-center rounded-t-3xl bg-card focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none lg:mb-0 lg:-mr-px lg:h-auto lg:w-4 lg:cursor-col-resize lg:rounded-none')}
 					>
 						<span className='block h-1.25 w-10 rounded-full bg-slate-300 lg:h-10 lg:w-1.5' />
 					</div>
 
-					<div className='flex min-h-0 min-w-0 flex-1 flex-col bg-card text-card-foreground'>
+					<div className={cn(photoExpanded ? 'hidden' : 'flex', 'min-h-0 min-w-0 flex-1 flex-col bg-card text-card-foreground')}>
 						<div className='min-h-0 flex-1 overflow-y-auto px-3.5 pb-6 lg:px-5'>
 							<div className='flex items-center gap-3 px-0.5 pt-1 pb-3 lg:pt-4'>
 								<h2 className='flex-1 font-display text-base leading-normal font-semibold '>

@@ -8,23 +8,22 @@ import {
 	EmptyStateCard,
 	useCategorySectionExpansion,
 } from '@/components/commons'
-import { AddItemSheet, BaseListLockedNotice } from '@/components/features/list-items'
+import { BaseListLockedNotice } from '@/components/features/list-items'
 import { UploadTicketDialog } from '@/components/features/tickets'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { groupByCategory } from '@/utils'
 import type { BaseListItemWithStoreSummary } from '@/types'
 
+import { BaseListAddItemButton } from './base-list-add-item-button'
 import { BaseListItemRow } from './base-list-item-row'
 
 interface BaseListItemsProps {
-	baseListId: string
 	/** The list's name, printed on the empty ticket. */
 	listName?: string
 	items: BaseListItemWithStoreSummary[]
-	/** True when any item of the list is checked, shown or not; without one the card says what checking is for. */
-	hasChecks: boolean
 	/** Checks or unchecks items as needed for the next trip. */
+	onAddItem: () => void
 	onSetNeeded: (items: BaseListItemWithStoreSummary[], needed: boolean) => void
 	/** What sits at the foot of the card: the bar of checked items. */
 	footer?: ReactNode
@@ -34,10 +33,9 @@ interface BaseListItemsProps {
 
 /** The items of a base list in one card, a collapsible section per category; or the card that invites adding the first item. */
 export function BaseListItems({
-	baseListId,
 	listName = 'Items',
 	items,
-	hasChecks,
+	onAddItem,
 	onSetNeeded,
 	footer,
 	isLocked = false,
@@ -73,14 +71,9 @@ export function BaseListItems({
 					/>
 				) : null}
 				<div className='flex w-full flex-col items-stretch gap-2'>
-					<AddItemSheet
-						target={{ context: 'base-list', baseListId }}
-						label='Add Items'
-						isLocked={isLocked}
-						variant='secondary'
-						size='xl'
-						className='w-full'
-					/>
+					<BaseListAddItemButton onClick={onAddItem} isLocked={isLocked} variant='secondary' size='xl' className='w-full'>
+						Add Items
+					</BaseListAddItemButton>
 					{isLocked ? null : (
 						<UploadTicketDialog
 							variant='default'

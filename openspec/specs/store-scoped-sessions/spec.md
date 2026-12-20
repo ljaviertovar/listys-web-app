@@ -95,7 +95,8 @@ Una sesión sin tienda MUST NOT mostrar ningún texto de tienda.
 ### Requirement: Unchecked items stay for the next trip
 
 Completar una sesión con tienda SHALL aplicar a la lista solo los ítems marcados, de cualquier sección. Los ítems sin
-marcar de ambas secciones MUST quedar en la lista base sin cambios para el siguiente viaje.
+marcar de ambas secciones MUST quedar en la lista base sin cambios para el siguiente viaje. El detalle de la sesión
+finalizada SHALL mostrar únicamente los ítems marcados, agrupados por categoría.
 
 #### Scenario: Leftovers of another store
 

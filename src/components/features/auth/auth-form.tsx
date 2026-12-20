@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { toast } from 'sonner'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { AlertCircleIcon, Loading03Icon } from '@hugeicons/core-free-icons'
 
@@ -22,11 +23,17 @@ import { describeAuthError } from './helpers/describe-auth-error'
 
 /** The sign-in and sign-up form: mode switch, Google, email and password with their errors, and the terms line. */
 /** `next` must already be a safe in-app path (see `safeNextPath`). */
-export function AuthForm({ mode, next = '/dashboard' }: { mode: AuthMode; next?: string }) {
+export function AuthForm({ mode, next = '/dashboard', callbackFailed }: {
+	mode: AuthMode
+	next?: string
+	callbackFailed?: boolean
+}) {
 	const router = useRouter()
 	const copy = AUTH_COPY[mode]
 	const isSignUp = mode === 'signup'
-	const [serverError, setServerError] = useState<string | null>(null)
+	const [serverError, setServerError] = useState<string | null>(
+		callbackFailed ? 'This sign-in link couldn’t be completed. Open the confirmation link in the browser you signed up with, or try signing in again.' : null,
+	)
 
 	const {
 		register,
@@ -42,7 +49,7 @@ export function AuthForm({ mode, next = '/dashboard' }: { mode: AuthMode; next?:
 
 		try {
 			const supabase = createClient()
-			const { error } = isSignUp
+			const { data, error } = isSignUp
 				? await supabase.auth.signUp({
 						...values,
 						options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
@@ -50,6 +57,15 @@ export function AuthForm({ mode, next = '/dashboard' }: { mode: AuthMode; next?:
 				: await supabase.auth.signInWithPassword(values)
 
 			if (error) throw error
+			if (isSignUp && !data.session) {
+				toast.info('Check your email', {
+					description: 'If a confirmation email was sent, open its link in this browser to finish signing up.',
+					duration: 12000,
+					closeButton: true,
+					id: 'signup-email-confirmation',
+				})
+				return
+			}
 
 			router.push(next)
 			router.refresh()

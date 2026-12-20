@@ -6,7 +6,6 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { Loading03Icon, PieChart02Icon } from '@hugeicons/core-free-icons'
 
 import { RowIcon } from '@/components/commons'
-import { Card } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { updateTicketSpending } from '@/lib/api/endpoints'
 
@@ -17,7 +16,7 @@ function getSpendingDescription({ included, hasTotal }: { included: boolean; has
 }
 
 /**
- * Whether the receipt counts in spending, in the same row as the store and photo cards around it: a tile, a title and one
+ * Whether the receipt counts in spending, in the same row as the store and photo sections around it: a tile, a title and one
  * line that says the state, with the switch at the end. The state is said once; there is no second badge.
  */
 export function TicketSpendingCard({ ticketId, included, hasTotal, disabled = false }: {
@@ -50,25 +49,25 @@ export function TicketSpendingCard({ ticketId, included, hasTotal, disabled = fa
 	}
 
 	return (
-		<Card size='receipt' data-testid='receipt-spending-preference'>
+		<div data-testid='receipt-spending-preference'>
 			<div className='flex flex-col gap-2'>
 				<div className='flex items-center gap-3'>
 					<RowIcon
 						icon={PieChart02Icon}
 						tone='primary'
-						size='lg'
+						size='md'
 					/>
 					<div className='flex min-w-0 flex-1 flex-col gap-0.5'>
 						<label
 							htmlFor={switchId}
-							className='font-display text-base leading-normal font-semibold'
+							className='font-display text-sm leading-normal font-semibold'
 						>
 							Count in spending
 						</label>
 						<p
 							id={`${switchId}-help`}
 							role={saving ? 'status' : undefined}
-							className='flex items-center gap-1.5 text-sm leading-5 text-balance text-muted-foreground'
+							className='flex items-center gap-1.5 text-xs leading-normal text-muted-foreground'
 						>
 							{saving ? (
 								<>
@@ -97,6 +96,6 @@ export function TicketSpendingCard({ ticketId, included, hasTotal, disabled = fa
 				</div>
 				{error ? <p role='alert' className='text-sm text-feedback-error'>{error}</p> : null}
 			</div>
-		</Card>
+		</div>
 	)
 }

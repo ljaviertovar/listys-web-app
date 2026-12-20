@@ -1,5 +1,9 @@
 import type { ShoppingSessionItem } from '@/types'
 
+export function purchasedTripItems(items: ShoppingSessionItem[]) {
+  return items.filter(item => item.checked === true)
+}
+
 export function splitSessionSections(items: ShoppingSessionItem[]) {
   return {
     storeItems: items.filter(item => !item.is_other_store),

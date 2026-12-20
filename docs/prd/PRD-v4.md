@@ -51,7 +51,7 @@ Shoppers who buy for several purposes can maintain separate lists within the sam
 
 ## 6. Core user journeys
 
-1. **Set up a list.** Sign in, use Pantry or create a list, then add items manually or from a reviewed receipt.
+1. **Set up a list.** Sign in, use Pantry or create a list, then add items manually or from a reviewed receipt. When adding items manually to a list, the form clears after each save and stays open until the user dismisses it.
 2. **Shop and save a trip.** Check what is running out on a list, if wanted. Start from the list, optionally select a
    store, check or edit items, then complete the trip.
    The app updates purchase memory and keeps the trip in history.

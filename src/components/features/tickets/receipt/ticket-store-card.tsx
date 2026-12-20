@@ -29,6 +29,7 @@ interface Props {
 	/** The receipt was not read successfully (yet): store and date show disabled, because the server refuses the change. */
 	locked?: boolean
 	onStoreUpdated?: () => void
+	embedded?: boolean
 }
 
 /**
@@ -36,7 +37,7 @@ interface Props {
  * to save as a new store, or a store to choose, and the purchase date to check or correct. Optional: nothing else on the
  * receipt waits for either.
  */
-export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, itemsFound = true, purchaseDate, locked = false, onStoreUpdated }: Props) {
+export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, itemsFound = true, purchaseDate, locked = false, onStoreUpdated, embedded = false }: Props) {
 	const state = getTicketStoreState({ store, store_suggestion: storeSuggestion, store_name: storeName })
 	const actions = useTicketStore(ticketId, onStoreUpdated)
 	const busy = actions.pending !== null
@@ -60,7 +61,7 @@ export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, i
 	switch (state.kind) {
 		case 'confirmed':
 			title = state.store.name
-			detail = <p className='text-sm leading-5 text-muted-foreground'>Store · Confirmed for this receipt.</p>
+			detail = <p className={embedded ? 'text-xs text-muted-foreground' : 'text-sm leading-5 text-muted-foreground'}>{embedded ? 'Store · Confirmed' : 'Store · Confirmed for this receipt.'}</p>
 			actionsRow = null
 			break
 		case 'suggested':
@@ -116,11 +117,12 @@ export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, i
 	}
 
 	if (locked) {
+		const LockedSurface = embedded ? 'section' : Card
 		return (
-			<Card size='receipt' role='region' data-testid='ticket-store-card' data-state='locked' aria-labelledby={`${ticketId}-store-title`}>
+			<LockedSurface {...(!embedded && { size: 'receipt' as const })} role='region' data-testid='ticket-store-card' data-state='locked' aria-labelledby={`${ticketId}-store-title`}>
 				<div className='flex flex-col gap-2'>
 					<div className='flex items-center gap-3'>
-						<RowIcon icon={Store03Icon} tone='store' size='lg' />
+						<RowIcon icon={Store03Icon} tone='store' size={embedded ? 'md' : 'lg'} />
 						<div className='flex min-w-0 flex-1 flex-col gap-0.5'>
 							<h2 id={`${ticketId}-store-title`} className='font-display text-base leading-normal font-semibold'>Store and purchase date</h2>
 							<p className='text-sm leading-5 text-muted-foreground'>You can change them once the receipt is read.</p>
@@ -132,11 +134,11 @@ export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, i
 					{purchaseDate ? (
 						<>
 							<Separator />
-							<PurchaseDateField ticketId={ticketId} {...purchaseDate} disabled />
+							<PurchaseDateField ticketId={ticketId} {...purchaseDate} embedded={embedded} disabled />
 						</>
 					) : null}
 				</div>
-			</Card>
+			</LockedSurface>
 		)
 	}
 
@@ -187,9 +189,10 @@ export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, i
 		)
 	}
 
+	const Surface = embedded ? 'section' : Card
 	return (
-		<Card
-			size='receipt'
+		<Surface
+			{...(!embedded && { size: 'receipt' as const })}
 			role='region'
 			data-testid='ticket-store-card'
 			data-state={state.kind}
@@ -200,13 +203,13 @@ export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, i
 					<RowIcon
 						icon={state.kind === 'unrecognized' ? Alert02Icon : Store03Icon}
 						tone={state.kind === 'unrecognized' ? 'warning' : 'store'}
-						size='lg'
+						size={embedded ? 'md' : 'lg'}
 					/>
-					<div className={state.kind === 'confirmed' ? 'flex min-w-0 flex-1 flex-col gap-0.5' : 'flex min-w-0 flex-1 flex-col gap-1'}>
-						<div className='relative flex min-w-0 items-center gap-2'>
+					<div className={state.kind === 'confirmed' ? 'relative flex min-w-0 flex-1 flex-col gap-0.5' : 'flex min-w-0 flex-1 flex-col gap-1'}>
+						<div className={embedded ? 'flex min-w-0 items-center gap-2' : 'relative flex min-w-0 items-center gap-2'}>
 							<h2
 								id={`${ticketId}-store-title`}
-								className={`min-w-0 flex-1 font-display text-base leading-normal font-semibold break-words ${storeActionsMenu ? 'pr-12' : ''}`}
+								className={`min-w-0 flex-1 font-display leading-normal font-semibold break-words ${embedded ? 'text-sm' : 'text-base'} ${storeActionsMenu ? 'pr-12' : ''}`}
 							>
 								{title}
 							</h2>
@@ -249,8 +252,8 @@ export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, i
 
 				{purchaseDate ? (
 					<>
-						<Separator />
-						<PurchaseDateField ticketId={ticketId} {...purchaseDate} />
+						{embedded ? <div className='pl-12'><Separator /></div> : <Separator />}
+						<PurchaseDateField ticketId={ticketId} {...purchaseDate} embedded={embedded} />
 					</>
 				) : null}
 
@@ -267,7 +270,7 @@ export function TicketStoreCard({ ticketId, store, storeSuggestion, storeName, i
 					testId='ticket-store-sheet'
 				/>
 			</div>
-		</Card>
+		</Surface>
 	)
 }
 
