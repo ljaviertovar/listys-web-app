@@ -75,3 +75,4 @@ e2e/fixtures/*.png
 
 # aws cdk
 /infra/cdk.out
+!.env.example

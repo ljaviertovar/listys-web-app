@@ -38,8 +38,10 @@ the implementation reference describes repository evidence. Neither establishes 
   confirmed on 2026-10-17 that these remain outside the MVP.
 - **Planning:** `openspec/` holds specifications and planned changes; its local configuration uses `spec-driven`.
   Planning artifacts do not replace the PRD or establish that a feature shipped.
-- **Architecture decisions:** no ADR files are currently versioned. Add an ADR only for a real decision with recorded
-  context, alternatives, and consequences.
+- **Architecture decisions:** records live in `architecture/adr/` ([receipt as unit of work](architecture/adr/0001-receipt-as-unit-of-work.md),
+  [SQS and Lambda](architecture/adr/0002-sqs-and-lambda.md), [presigned POST](architecture/adr/0003-presigned-post.md),
+  [model chain](architecture/adr/0004-gemini-model-chain.md), [quota and budget](architecture/adr/0005-quota-and-global-budget.md)).
+  Add an ADR only for a real decision with recorded context, alternatives, and consequences.
 
 Keep one owner per topic. Update its document when behavior changes and link to it elsewhere instead of duplicating
 inventories. Preserve PRD history; create a new version only for a product revision, not technical reconciliation.

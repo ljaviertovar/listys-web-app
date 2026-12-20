@@ -142,9 +142,8 @@ La Lambda llama a las RPCs con supabase-js (REST/PostgREST) y un secreto de serv
 | Consolidación y validación de la suma frente al total | 2 (totales mal calculados) | Unitario en `_shared` |
 | Subida: tamaño, checksum y propiedad del recibo en presigned POST / `uploads:complete` | 1 (datos y subidas) | Unitario del servicio |
 | Edición solo en `completed` (409) | 1 (corrupción por edición concurrente) | Unitario del servicio |
-| Subir un recibo de 3 fotos y verlo leído | 5 (journey de recibo) | 1 E2E Playwright contra staging o local |
 
-- Presupuesto del change: 1 E2E/integración y 3 unitarios por capacidad.
+- Presupuesto del change: 1 integración y 3 unitarios por capacidad. El recorrido completo se prueba a mano en staging; no se añade E2E.
 - No se testean copy, estados visuales, etiquetas Start, Middle y End ni lectura de configuración.
 - `infra/lib/tests/ocr-settings.test.ts`, creado antes de este change, se recorta al invariante de la cadena de timeouts (consecuencia 3: el visibility timeout tiene que superar al worker para que SQS no reentregue trabajo vivo). Se eliminan los casos que solo leen valores de configuración y se añade su línea `// Protects:`.
 
@@ -193,30 +192,28 @@ Un solo repositorio y un solo código. Lo que separa los ambientes es la rama qu
 
 ## Risks / Trade-offs
 
-- [Cuotas y latencia de los proveedores: son el cuello de botella real] → Concurrencia acotada (20), fallback, circuit breaker, alarma por la edad del mensaje más antiguo; ajustar con k6 (el cálculo estima ~25 workers en el pico).
+- [Cuotas y latencia de los proveedores: son el cuello de botella real] → Concurrencia acotada (20), fallback, circuit breaker y alarma por la edad del mensaje más antiguo. No se hace prueba de carga en este change.
 - [Latencia Lambda → Supabase] → Misma región que Supabase; pocas llamadas por recibo (claim, reserva, completar, conciliar).
 - [Circuit breaker por instancia, no global] → Aceptado con concurrencia baja; se revisa si la tasa de fallback lo pide.
 - [Dos orígenes de fotos durante un tiempo] → Se resuelve con `image_storage`; no hay migración de datos.
 - [jscanify y OpenCV.js pesan varios MB] → Carga diferida; si no se detectan bordes, se usa la foto original reducida.
 - [Coste de tres modelos con precios distintos] → Presupuesto con reserva sobre el peor caso; precios en la configuración y verificados antes de prod. Los Gemini 3.x Flash y Hydrogen usan la tarifa estándar (1,50 / 7,50 USD por millón de tokens), no la promocional que vence el 31/12/2026.
-- [Sin reintento de calidad] → Una lectura dudosa va directo a `NEEDS_REVIEW`, sin segunda llamada al modelo. Se reevalúa con el conjunto de oro, cuando se sepa cuántas lecturas son dudosas y cuánto costaría reintentarlas.
+- [Sin reintento de calidad] → Una lectura dudosa va directo a `NEEDS_REVIEW`, sin segunda llamada al modelo. Se reevalúa cuando haya suficientes recibos reales para saber cuántas lecturas son dudosas y cuánto costaría reintentarlas.
 - [Todos los modelos son del mismo proveedor] → Un fallo general de Google deja los recibos en reintento de SQS y luego en la DLQ; se acepta en esta iteración.
 - [Change `edit-receipt-purchase-date` todavía sin archivar] → Este change solo añade requisitos a `receipt-review`; se archiva después de aquel, o se rebasa el delta si cambia.
 - [Prompt injection en el texto del recibo] → Salida validada con Zod y sin tools.
-- [Romper el flujo actual durante la migración] → Prueba completa en staging antes de publicar; migraciones aditivas; retirada del camino síncrono solo tras confirmar el flujo nuevo en producción.
+- [Romper el flujo actual durante la migración] → Prueba en staging y migraciones aditivas; el camino síncrono se conserva. Publicar a producción exige antes su cuenta de AWS, sus variables y sus migraciones: sin ellas las rutas de subida nuevas responden 503.
 
 ## Migration Plan
 
 1. Migraciones aditivas: valores de enum, columnas, tablas, RPCs y RLS. Se revisa explícitamente que no borren registros.
 2. Crear a mano los parámetros `SecureString` del entorno. Desplegar `infra/` en staging (S3, SQS, DLQ, Lambdas, Scheduler, alarmas, rol de Vercel OIDC) con GitHub Actions + OIDC. Configurar en Vercel las variables del entorno con los outputs del stack.
-3. Endpoints nuevos y worker en staging; probar de punta a punta ahí, incluida la comparación con el golden set (precisión, latencia, coste).
-4. Publicar: merge de `staging` a `main`, con las migraciones ya aplicadas a mano en producción. El flujo nuevo queda activo para todos; vigilar los SLO y la tasa de `needs_review`.
-5. Retirar el multipart, el camino síncrono y las Edge Functions `process-ticket-ocr*`. Actualizar `docs/architecture/architecture.md`, `docs/reference/api-v1.md` y `docs/reference/limits.md`.
+3. Endpoints nuevos y worker en staging; probar de punta a punta ahí.
+4. Fuera de este change: publicar a producción (con las migraciones ya aplicadas a mano) y retirar el camino síncrono.
 
 **Rollback:** revertir el merge. Las migraciones aditivas no se revierten. Los recibos ya encolados terminan por la cola.
 
 ## Open Questions
 
-- La región exacta del proyecto de Supabase (se confirma en el dashboard antes del primer despliegue).
 - El precio de `gemini-3.5-flash`, que no figura en la página de precios de Google, y el volver o no a incluir OpenAI.
-- El ajuste de los umbrales (confianza, tolerancia, concurrencia, SLO) con los evals y la prueba de carga.
+- El ajuste de los umbrales (confianza, tolerancia, concurrencia, SLO) cuando haya uso real.

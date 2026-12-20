@@ -5,7 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 
 interface StatusCardProps {
 	testId: string
-	tone: 'info' | 'success' | 'danger' | 'default'
+	tone: 'info' | 'success' | 'warning' | 'danger' | 'default'
 	icon?: IconSvgElement
 	title: string
 	description: ReactNode
