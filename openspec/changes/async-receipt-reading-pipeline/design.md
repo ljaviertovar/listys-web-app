@@ -126,7 +126,7 @@ La Lambda llama a las RPCs con supabase-js (REST/PostgREST) y un secreto de serv
 
 - `tickets.image_storage` (`supabase` | `s3`, por defecto `supabase`).
 - `getTicketImageUrls` firma URLs de Supabase Storage o de S3 (GET presignado corto) según el origen.
-- Borrar un recibo borra sus objetos S3. Borrar la cuenta hace lo mismo en cascada mediante el prefijo del recibo.
+- Borrar un recibo borra sus objetos S3. El borrado de cuenta no existe todavía y queda fuera de este change.
 
 ### 13. Publicación
 
@@ -164,7 +164,7 @@ La Lambda llama a las RPCs con supabase-js (REST/PostgREST) y un secreto de serv
 - El rol tiene permisos mínimos:
   - `s3:PutObject` sobre `tickets/*`, para firmar el presigned POST;
   - `s3:GetObject`, para `HeadObject` y el GET firmado de las fotos;
-  - `s3:DeleteObject` y `s3:ListBucket` limitado al prefijo `tickets/`, para borrar un recibo o una cuenta;
+  - `s3:DeleteObject` y `s3:ListBucket` limitado al prefijo `tickets/`, para borrar un recibo;
   - `sqs:SendMessage` sobre la cola.
 - La región, el ARN del rol, el bucket y la URL de la cola no son secretos: son variables de Vercel que salen de los outputs de CDK.
 - Un presigned POST firmado con credenciales temporales deja de valer cuando expira la sesión, así que la duración de la sesión del rol debe superar `OCR_UPLOAD.presignTtlMs`.
