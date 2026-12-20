@@ -64,6 +64,9 @@ reciente; si no, su lista mÃ¡s antigua. La pantalla SHALL presentarla como la 
 con el selector), decir que cada lÃ­nea se compara con ella y permitir elegir otra de sus listas. MUST NOT usar el texto
 "Comparing with" para el selector.
 
+En «Compare», el usuario puede ampliar la foto para ocupar todo el visor y volver a los artículos extraídos
+sin perder su selección.
+
 #### Scenario: First receipt of a new user
 
 - **WHEN** un usuario cuya Ãºnica lista es "Pantry" abre su primer recibo leÃ­do

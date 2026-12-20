@@ -19,54 +19,58 @@ interface TicketPhotoRowProps {
 	thumbnailUrl: string | undefined
 	onOpen: () => void
 	triggerRef?: Ref<HTMLButtonElement>
+	embedded?: boolean
 }
 
 /**
  * The way into the receipt photo, right under the title so it is never buried below the item list: a thumbnail, how many
  * photos there are and one secondary 44px control; both controls open the viewer.
  */
-export function TicketPhotoRow({ count, thumbnailUrl, onOpen, triggerRef }: TicketPhotoRowProps) {
+export function TicketPhotoRow({ count, thumbnailUrl, onOpen, triggerRef, embedded = false }: TicketPhotoRowProps) {
 	const plural = count === 1 ? 'photo' : 'photos'
+	const Surface = embedded ? 'div' : Card
 
 	return (
-		<Card
-			size='receipt'
+		<Surface
+			{...(!embedded && { size: 'receipt' as const })}
 			data-testid='ticket-photo-row'
 		>
 			<div className='flex min-h-14 w-full items-center gap-2'>
-			<Button type='button' variant='ghost' size='row' onClick={onOpen} className='min-w-0 flex-1'>
-				<span className='relative flex h-13 w-10 shrink-0 flex-col gap-1 overflow-hidden rounded-xl bg-gradient-to-b from-white to-slate-100 px-1.25 py-1.5 ring-1 ring-slate-900/8 ring-inset'>
-					{thumbnailUrl ? (
-						// eslint-disable-next-line @next/next/no-img-element -- a short-lived signed storage URL, not an optimisable asset
-						<img src={thumbnailUrl} alt='' className='absolute inset-0 size-full object-cover' />
-					) : (
-						// Until the photo has signed (or when it cannot be shown), a sketch of a receipt stands in for it.
-						<>
-							<i className='block h-1 rounded-xs bg-slate-300' />
-							<i className='block h-1 w-[70%] rounded-xs bg-slate-300' />
-							<i className='block h-1 rounded-xs bg-slate-300' />
-						</>
+				<Button type='button' variant='ghost' size='row' onClick={onOpen} className='min-w-0 flex-1'>
+					{embedded ? <RowIcon icon={Image02Icon} tone='primary' size='md' /> : (
+						<span className='relative flex h-13 w-10 shrink-0 flex-col gap-1 overflow-hidden rounded-xl bg-gradient-to-b from-white to-slate-100 px-1.25 py-1.5 ring-1 ring-slate-900/8 ring-inset'>
+							{thumbnailUrl ? (
+								// eslint-disable-next-line @next/next/no-img-element -- a short-lived signed storage URL, not an optimisable asset
+								<img src={thumbnailUrl} alt='' className='absolute inset-0 size-full object-cover' />
+							) : (
+								// Until the photo has signed (or when it cannot be shown), a sketch of a receipt stands in for it.
+								<>
+									<i className='block h-1 rounded-xs bg-slate-300' />
+									<i className='block h-1 w-[70%] rounded-xs bg-slate-300' />
+									<i className='block h-1 rounded-xs bg-slate-300' />
+								</>
+							)}
+						</span>
 					)}
-				</span>
-				<span className='flex min-w-0 flex-1 flex-col items-start gap-0.5 font-sans'>
-					<span className='font-display text-base leading-normal font-semibold'>Receipt Photo</span>
-					<span className='text-sm leading-[1.2] text-muted-foreground dark:text-muted-foreground'>
-						<b className='font-mono font-medium text-foreground tabular-nums'>{count}</b> {plural} · Tap to enlarge
+					<span className='flex min-w-0 flex-1 flex-col items-start gap-0.5 font-sans'>
+						<span className={embedded ? 'font-display text-sm leading-normal font-semibold' : 'font-display text-base leading-normal font-semibold'}>Receipt Photo</span>
+						<span className={embedded ? 'text-xs text-muted-foreground' : 'text-sm leading-[1.2] text-muted-foreground'}>
+							<b className='font-mono font-medium text-foreground tabular-nums'>{count}</b> {plural} · Tap to enlarge
+						</span>
 					</span>
-				</span>
-			</Button>
-			<Button
-				ref={triggerRef}
-				type='button'
-				variant='secondary'
-				size='icon-xl'
-				onClick={onOpen}
-				aria-label={`View receipt ${plural}, ${count} ${plural}`}
-			>
-				<HugeiconsIcon icon={ArrowExpand01Icon} strokeWidth={1.8} aria-hidden='true' className='size-4.5' />
-			</Button>
+				</Button>
+				<Button
+					ref={triggerRef}
+					type='button'
+					variant={embedded ? 'ghost' : 'secondary'}
+					size='icon-xl'
+					onClick={onOpen}
+					aria-label={`View receipt ${plural}, ${count} ${plural}`}
+				>
+					<HugeiconsIcon icon={ArrowExpand01Icon} strokeWidth={1.8} aria-hidden='true' className='size-4.5' />
+				</Button>
 			</div>
-		</Card>
+		</Surface>
 	)
 }
 

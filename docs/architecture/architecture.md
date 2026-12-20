@@ -63,6 +63,8 @@ introduced, update both documents in the same change.
 
 - Authorization is enforced server-side and in Postgres RLS; client visibility is never treated as permission.
 - Middleware protects the request path, while `(authenticated)/layout.tsx` re-checks the session as defense in depth.
+- The authenticated shell redirects open pages to sign-in when Supabase reports that the browser session has ended.
+  The sign-in URL preserves the current in-app destination so users can return after authenticating.
 - API handlers call domain services. Existing Server Actions access Supabase directly and duplicate some service
   behavior; consolidating these paths remains follow-up work.
 - Service-role Supabase access remains server-only and is never exposed to browser bundles or response payloads.

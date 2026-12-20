@@ -123,6 +123,12 @@ export default function RootLayout({
 					<PwaRegister />
 					{children}
 					<SonnerToaster />
+					{/* WebKit samples this fixed edge, while the empty text clip leaves the page visible. */}
+					<div
+						aria-hidden='true'
+						data-testid='ios-pwa-top-edge'
+						className='pointer-events-none hidden ios-standalone:fixed ios-standalone:inset-x-0 ios-standalone:top-0 ios-standalone:z-100 ios-standalone:block ios-standalone:h-3 ios-standalone:bg-background ios-standalone:bg-clip-text'
+					/>
 				</ThemeProvider>
 			</body>
 		</html>

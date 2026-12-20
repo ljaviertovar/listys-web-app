@@ -24,7 +24,7 @@ import {
 	resolveSessionBackLink,
 	TripSyncStatus,
 } from '@/components/features/shopping-sessions'
-import { itemsForSessionProgress } from '@/components/features/shopping-sessions/helpers/split-session-sections'
+import { itemsForSessionProgress, purchasedTripItems } from '@/components/features/shopping-sessions/helpers/split-session-sections'
 import { getShoppingSession } from '@/lib/server/services/shopping-sessions.service'
 import { sessionIdParamsSchema } from '@/lib/validations/api/common'
 import { buildItemStoreSummary } from '@/components/features/base-lists/items/helpers/item-store-summary'
@@ -72,10 +72,10 @@ export default async function ShoppingRunPage({
 	const isListOwner = run.base_list?.user_id === user.id
 	const ranTrip = run.user_id === user.id
 	const { href: backHref, label: backLabel } = resolveSessionBackLink(first(query.from), first(query.list))
-	const items = isCompleted ? run.items.filter(item => item.checked === true) : run.items
+	const items = isCompleted ? purchasedTripItems(run.items) : run.items
 	const progressItems = itemsForSessionProgress(run.items, Boolean(run.store_id))
-	const checkedCount = progressItems.filter(item => item.checked).length
-	const totalCount = run.items.length
+	const checkedCount = isCompleted ? items.length : progressItems.filter(item => item.checked).length
+	const totalCount = items.length
 	const progressTotal = progressItems.length
 	const trip: TicketSessionCandidate | undefined = ranTrip
 		? {

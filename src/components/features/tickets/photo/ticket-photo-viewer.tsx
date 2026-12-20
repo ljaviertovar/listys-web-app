@@ -2,7 +2,9 @@
 
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, LayoutTwoRowIcon } from '@hugeicons/core-free-icons'
-import type { KeyboardEvent } from 'react'
+import { useRef, type KeyboardEvent } from 'react'
+
+import { useDialogFocus } from '@/hooks'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -31,6 +33,9 @@ interface Props {
  * fit controls at the bottom. The arrow keys move between photos and `+`, `-` and `0` zoom.
  */
 export function TicketPhotoViewer({ open, onOpenChange, nested = false, title, urls, view, error, onCompare }: Props) {
+	const panelRef = useRef<HTMLDivElement>(null)
+	const { onOpenAutoFocus, onCloseAutoFocus } = useDialogFocus(panelRef)
+
 	const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		if (!applyPhotoViewerShortcut(event.key, view)) return
 		event.preventDefault()
@@ -47,10 +52,9 @@ export function TicketPhotoViewer({ open, onOpenChange, nested = false, title, u
 				variant='viewer'
 				data-testid='ticket-photo-viewer'
 				// Focus lands on the panel itself, not on the close button, so the arrow keys and + / - work at once without a ring on it.
-				onOpenAutoFocus={event => {
-					event.preventDefault()
-					;(event.currentTarget as HTMLElement).focus()
-				}}
+				ref={panelRef}
+				onOpenAutoFocus={onOpenAutoFocus}
+				onCloseAutoFocus={onCloseAutoFocus}
 				onKeyDown={handleKeyDown}
 				className='top-0 left-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col data-[state=closed]:slide-out-to-left-0 data-[state=closed]:slide-out-to-top-0 data-[state=open]:slide-in-from-left-0 data-[state=open]:slide-in-from-top-0'
 			>
