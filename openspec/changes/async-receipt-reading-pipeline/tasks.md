@@ -24,7 +24,7 @@
 
 - [x] 4.1 Make `POST /api/v1/tickets` (new JSON path) accept `{ page_count (1–3), sha256[] }`, create the receipt as `pending_upload` with its `ticket_pages` and return one presigned POST per page (size range, fixed key, checksum, 5-minute TTL); refuse a fourth receipt waiting for photos per person (409), and add `POST /api/v1/tickets/{id}/uploads`, which returns new presigned POSTs only for the pages not yet in S3; verify with a request in staging that an 11 MB upload is rejected by S3.
 - [x] 4.2 Add `POST /api/v1/tickets/{id}/uploads:complete`: owner check, `HeadObject` of each declared page, transition to `queued` and send one SQS message; respond with the missing page when one is absent; verify in staging that a completed upload produces exactly one message.
-- [ ] 4.3 Make `getTicketImageUrls` sign either Supabase Storage or S3 URLs according to `image_storage`, and make ticket and account deletion remove the S3 objects; verify that an old receipt and a new receipt both show their photos, and that deleting a new receipt removes its objects.
+- [x] 4.3 Make `getTicketImageUrls` sign either Supabase Storage or S3 URLs according to `image_storage`, and make ticket deletion remove the S3 objects; verify that an old receipt and a new receipt both show their photos, and that deleting a new receipt removes its objects.
 - [x] 4.4 Add one unit test for the upload service: page-count limit, owner check on `uploads:complete` and refusal when a page is missing. Protects: data loss/leak at the upload boundary.
 - [x] 4.5 Document the new endpoints in `docs/reference/api-v1.md`; verify that the documented request and response shapes match the Zod schemas.
 
@@ -34,13 +34,13 @@
 - [x] 5.4 Implement the model router with the AI SDK over the `OCR_MODELS` chain (Hydrogen first, then the Gemini fallbacks in order): one attempt per model with its `attemptMs`, stopping at `pageBudgetMs`, no inline retries, fallback only on timeout, 429, 5xx or invalid output, structured output with a schema that drops extra fields and long digit runs in product names, a per-instance circuit breaker, and token and cost recording in `extraction_attempts`; verify in staging by forcing a 429 on the primary model and seeing the receipt completed by the next one.
 - [x] 5.5 Implement the worker handler: claim with lease → quota → budget reservation (`paused_budget` when it does not fit) → validate stored objects (magic bytes, size, sha256) → read pages → consolidate → `complete_ticket_extraction` → settle → ACK, with non-receipt failures not counting as manual retries and duplicate detection setting `possible_duplicate_of`; verify by running a 3-photo receipt end to end in staging.
 - [x] 5.6 Implement the DLQ consumer (marks the receipt `failed` with an approved message) and the reconciler (deletes the photos and then the receipt of an upload left in `pending_upload` for 7 days, requeues stale `queued`/`processing` receipts once, requeues `paused_budget` when there is room, cleans up abandoned uploads); verify in staging by stopping the worker mid-read and watching the reconciler finish the receipt.
-- [ ] 5.7 Make `retry-ocr` requeue receipts on the new path (up to `OCR_USER_RETRIES.max`, 3, counted in `tickets.ocr_attempts`) and stop `expireTicketReads` from acting on them; verify that a failed receipt can be retried three times and then the retry is no longer offered.
+- [x] 5.7 Make `retry-ocr` requeue receipts on the new path (up to `OCR_USER_RETRIES.max`, 3, counted in `tickets.ocr_attempts`) and stop `expireTicketReads` from acting on them; verify that a failed receipt can be retried three times and then the retry is no longer offered.
 
 ## 6. Receipt screen
 
 - [x] 6.1 Guard `updateTicket` and `assignTicketToGroup` so they only change `completed` receipts and answer 409 otherwise; disable the date, store, group and spending controls outside `completed`; verify that a PATCH on a `queued` receipt returns 409 and that the controls look disabled on a phone.
 - [x] 6.2 Add one unit test for the edit guard. Protects: data corruption from editing a receipt that is still being read.
-- [ ] 6.3 Extend `TicketStatus`, the status chip and `useTicketStatus` with the new states (with `needs_review` as terminal); show the review reason with its re-read actions (reorder, add or replace a photo, read again), the date-to-confirm notice and the possible-duplicate notice (keep or delete); verify the states visually with Chrome DevTools on phone and desktop against `docs/design/DESIGN.md`.
+- [x] 6.3 Extend `TicketStatus`, the status chip and `useTicketStatus` with the new states (with `needs_review` as terminal); show the review reason with "Read Receipt Again" and delete, the date-to-confirm notice and the possible-duplicate notice (keep or delete); verify the states visually with Chrome DevTools on phone and desktop against `docs/design/DESIGN.md`.
 
 ## 7. Capture and upload UI
 
@@ -66,6 +66,7 @@ Decided on 2026-12-19; none of these is tracked here any more.
 - Golden set of annotated receipts, its evals script and the measurement of prompts and consolidation against it: later, when there are enough real receipts. The prompts and the consolidation are implemented and have unit tests.
 - Core-journey Playwright E2E and the k6 load test: not planned; staging was exercised by hand while building.
 - Vercel production identity and variables, production deployment and release to `main`, removal of the previous synchronous path and the final documentation pass: outside this change.
+- Account deletion (the app has none) and reordering, adding or replacing photos of an already uploaded receipt.
 
 ## Workflow follow-up
 

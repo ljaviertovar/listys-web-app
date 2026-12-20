@@ -35,12 +35,12 @@ Cuando la lectura guarda una fecha marcada como por confirmar, la pantalla del r
 
 ### Requirement: A receipt that needs review explains what to do
 
-Un recibo que necesita revisión SHALL mostrar su motivo y solo las acciones que vuelven a leerlo: reordenar las fotos, añadir o reemplazar una foto o volver a leer. La pantalla MUST NOT ofrecer escribir productos a mano.
+Un recibo que necesita revisión SHALL mostrar su motivo y ofrecer volver a leerlo, mientras le queden reintentos, o borrarlo. La pantalla MUST NOT ofrecer escribir productos a mano.
 
 #### Scenario: Missing middle photo
 
 - **WHEN** el usuario abre un recibo que necesita revisión porque faltan líneas
-- **THEN** ve el motivo y la acción de añadir una foto, y al añadirla el recibo se vuelve a leer automáticamente
+- **THEN** ve el motivo y puede volver a leerlo o borrarlo para subirlo de nuevo con todas las fotos
 
 ### Requirement: A possible duplicate receipt is pointed out
 

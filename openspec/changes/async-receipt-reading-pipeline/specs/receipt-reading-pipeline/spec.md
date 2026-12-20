@@ -149,7 +149,7 @@ Un recibo SHALL quedar en necesita revisión, con su motivo, cuando la suma de l
 #### Scenario: Photos in the wrong order
 
 - **WHEN** el total aparece en la primera foto y la última no tiene total
-- **THEN** queda en necesita revisión por orden dudoso y la persona puede reordenar las fotos y volver a leer
+- **THEN** queda en necesita revisión por orden dudoso y la persona puede volver a leerlo o borrarlo y subir las fotos en orden
 
 #### Scenario: Store not printed
 
@@ -232,7 +232,7 @@ Un proceso periódico SHALL encontrar los recibos que llevan demasiado tiempo en
 
 ### Requirement: Receipt photos stay private and validated
 
-Las fotos SHALL guardarse en almacenamiento privado y subirse con permisos de corta duración que limitan su tamaño a 10 MB. Antes de leerlas, SHALL validarse su tipo real y su integridad. Borrar un recibo o la cuenta SHALL borrar sus fotos. Los registros MUST NOT contener fotos, enlaces firmados ni texto del recibo.
+Las fotos SHALL guardarse en almacenamiento privado y subirse con permisos de corta duración que limitan su tamaño a 10 MB. Antes de leerlas, SHALL validarse su tipo real y su integridad. Borrar un recibo SHALL borrar sus fotos. Los registros MUST NOT contener fotos, enlaces firmados ni texto del recibo.
 
 #### Scenario: Oversized upload
 
