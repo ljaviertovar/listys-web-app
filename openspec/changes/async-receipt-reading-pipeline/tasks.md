@@ -23,7 +23,7 @@
 ## 4. Upload API
 
 - [x] 4.1 Make `POST /api/v1/tickets` (new JSON path) accept `{ page_count (1–3), sha256[] }`, create the receipt as `pending_upload` with its `ticket_pages` and return one presigned POST per page (size range, fixed key, checksum, 5-minute TTL); refuse a fourth receipt waiting for photos per person (409), and add `POST /api/v1/tickets/{id}/uploads`, which returns new presigned POSTs only for the pages not yet in S3; verify with a request in staging that an 11 MB upload is rejected by S3.
-- [ ] 4.2 Add `POST /api/v1/tickets/{id}/uploads:complete`: owner check, `HeadObject` of each declared page, transition to `queued` and send one SQS message; respond with the missing page when one is absent; verify in staging that a completed upload produces exactly one message.
+- [x] 4.2 Add `POST /api/v1/tickets/{id}/uploads:complete`: owner check, `HeadObject` of each declared page, transition to `queued` and send one SQS message; respond with the missing page when one is absent; verify in staging that a completed upload produces exactly one message.
 - [ ] 4.3 Make `getTicketImageUrls` sign either Supabase Storage or S3 URLs according to `image_storage`, and make ticket and account deletion remove the S3 objects; verify that an old receipt and a new receipt both show their photos, and that deleting a new receipt removes its objects.
 - [x] 4.4 Add one unit test for the upload service: page-count limit, owner check on `uploads:complete` and refusal when a page is missing. Protects: data loss/leak at the upload boundary.
 - [x] 4.5 Document the new endpoints in `docs/reference/api-v1.md`; verify that the documented request and response shapes match the Zod schemas.
@@ -32,8 +32,8 @@
 
 - [x] 5.3 Add one unit test for consolidation: border de-duplication keeps legitimate repeated lines and the sum-versus-total tolerance sends a missing middle photo to review. Protects: wrong money (totals).
 - [x] 5.4 Implement the model router with the AI SDK over the `OCR_MODELS` chain (Hydrogen first, then the Gemini fallbacks in order): one attempt per model with its `attemptMs`, stopping at `pageBudgetMs`, no inline retries, fallback only on timeout, 429, 5xx or invalid output, structured output with a schema that drops extra fields and long digit runs in product names, a per-instance circuit breaker, and token and cost recording in `extraction_attempts`; verify in staging by forcing a 429 on the primary model and seeing the receipt completed by the next one.
-- [ ] 5.5 Implement the worker handler: claim with lease → quota → budget reservation (`paused_budget` when it does not fit) → validate stored objects (magic bytes, size, sha256) → read pages → consolidate → `complete_ticket_extraction` → settle → ACK, with non-receipt failures not counting as manual retries and duplicate detection setting `possible_duplicate_of`; verify by running a 3-photo receipt end to end in staging.
-- [ ] 5.6 Implement the DLQ consumer (marks the receipt `failed` with an approved message) and the reconciler (deletes the photos and then the receipt of an upload left in `pending_upload` for 7 days, requeues stale `queued`/`processing` receipts once, requeues `paused_budget` when there is room, cleans up abandoned uploads); verify in staging by stopping the worker mid-read and watching the reconciler finish the receipt.
+- [x] 5.5 Implement the worker handler: claim with lease → quota → budget reservation (`paused_budget` when it does not fit) → validate stored objects (magic bytes, size, sha256) → read pages → consolidate → `complete_ticket_extraction` → settle → ACK, with non-receipt failures not counting as manual retries and duplicate detection setting `possible_duplicate_of`; verify by running a 3-photo receipt end to end in staging.
+- [x] 5.6 Implement the DLQ consumer (marks the receipt `failed` with an approved message) and the reconciler (deletes the photos and then the receipt of an upload left in `pending_upload` for 7 days, requeues stale `queued`/`processing` receipts once, requeues `paused_budget` when there is room, cleans up abandoned uploads); verify in staging by stopping the worker mid-read and watching the reconciler finish the receipt.
 - [ ] 5.7 Make `retry-ocr` requeue receipts on the new path (up to `OCR_USER_RETRIES.max`, 3, counted in `tickets.ocr_attempts`) and stop `expireTicketReads` from acting on them; verify that a failed receipt can be retried three times and then the retry is no longer offered.
 
 ## 6. Receipt screen
@@ -45,9 +45,9 @@
 ## 7. Capture and upload UI
 
 - [x] 7.1 Lower `MAX_IMAGES_PER_TICKET` to 3 by reading it from `ocr-pipeline.ts`, and update its comment and `docs/reference/limits.md`; verify `pnpm verify:limits-reference` passes.
-- [ ] 7.2 Show Full / Start / Middle / End labels on the selected photos with reordering by pointer and keyboard, and reject an identical photo already in the receipt; verify on a phone with Chrome DevTools.
-- [ ] 7.3 Move resizing (2000 px, JPEG 0.8), EXIF orientation and GPS stripping to a Web Worker, then upload directly to S3 per page with retry when a presigned URL expires, and call `uploads:complete`; verify in staging that no image bytes reach Next.js (network panel) and that an uploaded photo has no GPS metadata.
-- [ ] 7.4 Show "upload incomplete" receipts with a retry for the missing pages after the app is reopened; verify by cutting the network after the first of three photos.
+- [x] 7.2 Show Full / Start / Middle / End labels on the selected photos with reordering by pointer and keyboard, and reject an identical photo already in the receipt; verify on a phone with Chrome DevTools.
+- [x] 7.3 Move resizing (2000 px, JPEG 0.8), EXIF orientation and GPS stripping to a Web Worker, then upload directly to S3 per page with retry when a presigned URL expires, and call `uploads:complete`; verify in staging that no image bytes reach Next.js (network panel) and that an uploaded photo has no GPS metadata.
+- [x] 7.4 Show "upload incomplete" receipts with a retry for the missing pages after the app is reopened; verify by cutting the network after the first of three photos.
 
 ## 8. Trip receipt card
 
@@ -57,7 +57,7 @@
 
 - [x] 9.1 Emit structured logs and EMF metrics with `ticket_id` as the correlation id (time to result, oldest message age, fallback rate, `needs_review` rate, cost per receipt) with no photos, signed URLs or receipt text; add X-Ray tracing; verify the metrics appear in the staging dashboard.
 - [x] 9.2 Create the CloudWatch alarms (DLQ ≥ 1, oldest message age, Lambda errors and throttles, open circuit, budget at 50/80/100 %) and the dashboard per environment; verify by forcing a message into the DLQ in staging and receiving the alarm.
-- [ ] 9.3 Write runbooks in `docs/runbooks/` for DLQ redrive, a provider outage, budget exhaustion and stuck receipts; verify each runbook can be followed in staging.
+- [x] 9.3 Write runbooks in `docs/runbooks/` for DLQ redrive, a provider outage, budget exhaustion and stuck receipts; verify each runbook can be followed in staging.
 
 ## Left out of this change
 

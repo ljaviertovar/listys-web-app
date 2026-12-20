@@ -167,7 +167,7 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 						isIncomplete ? (
 							<TicketIncompleteUpload ticketId={ticketId} createdAt={ticket.created_at} />
 						) : needsReview ? (
-							<TicketNeedsReview ticketId={ticketId} reason={ticket.review_reason ?? null} />
+							<TicketNeedsReview ticketId={ticketId} reason={ticket.review_reason ?? null} imageStorage={ticket.image_storage} attempts={ticket.ocr_attempts} />
 						) : isUnreadable ? (
 							<TicketUnreadableState
 								ocrError={ocrError}
@@ -175,6 +175,8 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ t
 								kind={readWithoutItems ? 'no-items' : 'failed'}
 								storeRecognized={Boolean(store || storeSuggestion || ticket.store_name?.trim())}
 								attemptedAt={ticket.processed_at}
+								imageStorage={ticket.image_storage}
+								attempts={ticket.ocr_attempts}
 								exit={{ href: '/tickets', label: 'Back to Receipts' }}
 								headingLevel={1}
 							/>
