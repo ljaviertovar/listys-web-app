@@ -24,7 +24,7 @@ export function InviteScreen({ token, account }: { token: string; account: React
 					<span>Invite</span>
 					<span>Shared list</span>
 				</p>
-				<h1 className='mt-5 font-display text-[40px] leading-[0.95] font-extrabold tracking-[-0.04em] text-balance text-paper-ink dark:text-foreground'>
+				<h1 className='mt-5 font-display text-[40px] leading-[0.95] font-bold tracking-[-0.04em] text-balance text-paper-ink dark:text-foreground'>
 					Join shared list
 				</h1>
 				<p className='mt-3 text-base leading-normal'>You were invited to collaborate on a shopping list.</p>
