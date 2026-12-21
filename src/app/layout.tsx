@@ -5,10 +5,10 @@ import { PwaRegister } from '@/components/features/pwa'
 
 import localFont from 'next/font/local'
 
-const sourceSans3 = localFont({
-	src: '../../public/fonts/source-sans-3.woff2',
-	weight: '400 900',
-	variable: '--font-source-sans-3',
+const instrumentSans = localFont({
+	src: '../../public/fonts/instrument-sans.woff2',
+	weight: '400 700',
+	variable: '--font-instrument-sans',
 	display: 'swap',
 })
 
@@ -109,7 +109,7 @@ export default function RootLayout({
 		<html
 			lang='en'
 			suppressHydrationWarning
-			className={`${sourceSans3.variable} ${bricolageGrotesque.variable} ${bricolageGrotesqueBrand.variable} ${ibmPlexMono.variable}`}
+			className={`${instrumentSans.variable} ${bricolageGrotesque.variable} ${bricolageGrotesqueBrand.variable} ${ibmPlexMono.variable}`}
 		>
 			<body className='font-sans relative scroll-smooth focus:scroll-auto'>
 				<ThemeProvider
