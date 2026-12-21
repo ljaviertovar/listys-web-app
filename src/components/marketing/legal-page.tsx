@@ -18,7 +18,7 @@ export default function LegalPage({ document }: LegalPageProps) {
 					<MonoLabel as='p'>
 						{LEGAL_UPDATED_LABEL} · {document.updated}
 					</MonoLabel>
-					<h1 className='mt-3 text-4xl leading-tight font-extrabold tracking-tight text-balance text-paper-ink md:text-5xl'>
+					<h1 className='mt-3 text-4xl leading-tight font-bold tracking-tight text-balance text-paper-ink md:text-5xl'>
 						{document.title}
 					</h1>
 					<p className='mt-4 text-lg leading-relaxed text-pretty'>{document.intro}</p>

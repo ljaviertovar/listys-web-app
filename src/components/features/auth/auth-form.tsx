@@ -92,7 +92,7 @@ export function AuthForm({ mode, next = '/dashboard', callbackFailed }: {
 
 			{/* On a phone the title lives in the photo header above the sheet. */}
 			<div className='hidden lg:block'>
-				<h1 className='font-display text-5xl leading-[0.98] font-extrabold tracking-[-0.04em] text-balance text-paper-ink dark:text-foreground'>
+				<h1 className='font-display text-5xl leading-[0.98] font-bold tracking-[-0.04em] text-balance text-paper-ink dark:text-foreground'>
 					{copy.title}
 				</h1>
 				<p className='mt-3 text-base leading-normal text-paper-text dark:text-muted-foreground'>{copy.lead}</p>

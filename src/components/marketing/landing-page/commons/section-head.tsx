@@ -21,7 +21,7 @@ const TITLE_SIZES = {
 /** A landing section's printed head: the display title and one paragraph. */
 export function SectionHead({ title, description, layout = 'row', titleSize = 'default', testId }: SectionHeadProps) {
 	const heading = (
-		<h2 className={cn('font-extrabold tracking-[-0.04em] text-paper-ink', TITLE_SIZES[titleSize])}>{title}</h2>
+		<h2 className={cn('font-bold tracking-[-0.04em] text-paper-ink', TITLE_SIZES[titleSize])}>{title}</h2>
 	)
 
 	if (layout === 'stack') {

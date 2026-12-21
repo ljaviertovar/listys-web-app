@@ -32,7 +32,7 @@ export function ReceiptBandSection() {
 		>
 			<div className='relative z-10 grid gap-6.5 md:gap-11 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)] lg:items-center lg:gap-18 [&>*]:min-w-0'>
 				<div data-reveal>
-					<h2 className='text-[34px] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance text-white md:text-[clamp(34px,4.4vw,58px)]'>
+					<h2 className='text-[34px] leading-[0.98] font-bold tracking-[-0.04em] text-balance text-white md:text-[clamp(34px,4.4vw,58px)]'>
 						<span className='text-night-muted'>{LANDING_RECEIPT_BAND.title.till}</span> {LANDING_RECEIPT_BAND.title.you}
 					</h2>
 					<p className='mt-4 max-w-[30em] text-base leading-relaxed md:mt-5.5 md:text-lg'>
