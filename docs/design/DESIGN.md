@@ -1,8 +1,8 @@
 ---
 name: Listys Design System
 generator: build-app-design-system
-dsVersion: 1.3.1
-generatedAt: 2026-12-01
+dsVersion: 1.4.0
+generatedAt: 2026-12-21
 source: https://claude.ai/artifact/KAkbbDaB5z8AjBz5g5zNZb
 library: shadcn/ui (radix-luma) · Tailwind CSS 4
 ---
@@ -18,7 +18,7 @@ Lo que cubre: fundamentos, componentes base y patrones de producto de la app Lis
 - Neutros cálidos para trabajar; papel térmico donde aparece la marca.
 - Azul para la acción principal y lo marcado; una acción primaria por vista.
 - Color por entidad: lista azul, recibo cian, compra verde, tienda violeta; nunca como única señal.
-- Cifras en IBM Plex Mono; títulos en Bricolage Grotesque; interfaz en Source Sans 3.
+- Cifras en IBM Plex Mono; títulos e interfaz en Instrument Sans (títulos hasta 700).
 - Botones en píldora, tarjetas `rounded-4xl`, campos `rounded-3xl`.
 
 Librería: shadcn/ui sobre Radix. Iconos: Hugeicons (`@hugeicons/core-free-icons` y `@hugeicons/react`), trazo 1.8 (1.5 en mosaicos, categorías y barra móvil; 2 en checks y cargas). No usar lucide-react en código nuevo.
@@ -214,7 +214,7 @@ Extension confirmed by the user on 2026-12-01.
 
 ### Typography
 
-Familias: `font-sans` = "Source Sans 3", system-ui, sans-serif · `font-display` = "Bricolage Grotesque", system-ui, sans-serif · `font-mono` = "IBM Plex Mono", ui-monospace, monospace
+Familias: `font-sans` = "Instrument Sans", system-ui, sans-serif · `font-display` = "Instrument Sans", system-ui, sans-serif · `font-brand` = "Instrument Sans", system-ui, sans-serif · `font-mono` = "IBM Plex Mono", ui-monospace, monospace
 
 | Style | Size / line · weight | Family | Use |
 |---|---|---|---|

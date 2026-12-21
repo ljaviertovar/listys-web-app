@@ -43,12 +43,12 @@ export function AuthHero({ mode }: { mode: AuthMode }) {
 				<AuthBackLink tone='dark-surface' />
 			</div>
 			<div className='relative lg:hidden'>
-				<h1 className='font-display text-3xl leading-[0.98] font-extrabold tracking-[-0.04em] text-balance'>{copy.title}</h1>
+				<h1 className='font-display text-3xl leading-[0.98] font-bold tracking-[-0.04em] text-balance'>{copy.title}</h1>
 				<p className='mt-1.5 text-sm leading-normal text-slate-300'>{copy.lead}</p>
 			</div>
 
 			<div className='relative hidden max-w-135 gap-5 lg:grid'>
-				<h2 className='font-display text-5xl leading-[0.98] font-extrabold tracking-[-0.04em] text-balance'>{copy.hero.headline}</h2>
+				<h2 className='font-display text-5xl leading-[0.98] font-bold tracking-[-0.04em] text-balance'>{copy.hero.headline}</h2>
 				<p className='text-base leading-normal text-pretty text-white/90'>{copy.hero.body}</p>
 				{copy.hero.benefits ? (
 					<ul className='grid gap-3'>

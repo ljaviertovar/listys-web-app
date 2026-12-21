@@ -42,7 +42,7 @@ export function HeroSection() {
 					</p>
 					<h1
 						className={cn(
-							'mt-5.5 max-w-[11ch] text-[46px] leading-[0.94] font-extrabold tracking-[-0.04em] text-paper-ink md:mt-7 md:text-[clamp(50px,7vw,96px)] md:tracking-[-0.038em]',
+							'mt-5.5 max-w-[11ch] text-[46px] leading-[0.94] font-bold tracking-[-0.04em] text-paper-ink md:mt-7 md:text-[clamp(50px,7vw,96px)] md:tracking-[-0.038em]',
 							RISE,
 							'delay-150',
 						)}

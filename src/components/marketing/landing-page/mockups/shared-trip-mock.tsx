@@ -27,7 +27,7 @@ export function SharedTripMock({ testId, checkedBy }: SharedTripMockProps) {
 			className='rounded-3xl bg-muted p-3 shadow-xl ring-1 ring-foreground/5'
 		>
 			<div className='flex items-center justify-between gap-2.5'>
-				<b className='font-display text-xl font-extrabold tracking-tight text-foreground'>Items for Pantry</b>
+				<b className='font-display text-xl font-bold tracking-tight text-foreground'>Items for Pantry</b>
 				<ActiveShoppingBadge />
 			</div>
 			<div className='mt-1 mb-2.5 flex items-center gap-2.5 text-xs text-muted-foreground'>
