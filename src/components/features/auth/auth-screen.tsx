@@ -21,7 +21,7 @@ export function AuthScreen({ mode, next, callbackFailed }: { mode: AuthMode; nex
 			<AuthHero mode={mode} />
 			<section
 				data-testid='auth-panel'
-				className='paper-grain relative -mt-6 rounded-t-3xl bg-paper px-5 pt-7 pb-7 dark:bg-card dark:bg-none lg:mt-0 lg:flex lg:min-w-0 lg:shrink lg:grow lg:basis-130 lg:flex-col lg:rounded-3xl lg:p-8 lg:shadow-sm'
+				className='paper-grain relative -mt-6 rounded-t-3xl bg-paper px-5 pt-7 pb-7 dark:bg-card dark:bg-none lg:mt-0 lg:flex lg:min-w-0 lg:shrink lg:grow lg:basis-130 lg:flex-col lg:rounded-3xl lg:p-8'
 			>
 				<Perforation
 					testId='auth-panel-perforation'

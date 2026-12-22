@@ -9,7 +9,6 @@ function Card({
 	variant = 'default',
 	layout = 'default',
 	side = 'left',
-	interactive = false,
 	tone = 'default',
 	...props
 }: React.ComponentProps<'div'> & {
@@ -34,8 +33,6 @@ function Card({
 	tone?: 'default' | 'info' | 'success' | 'danger' | 'muted'
 	layout?: 'default' | 'horizontal'
 	side?: 'left' | 'right'
-	/** Lifts the shadow on hover: a card that holds rows or links to somewhere. */
-	interactive?: boolean
 }) {
 	return (
 		<div
@@ -46,7 +43,8 @@ function Card({
 			data-side={side}
 			data-tone={tone}
 			className={cn(
-				'group/card flex flex-col overflow-hidden rounded-4xl border bg-card text-sm text-card-foreground shadow-sm transition-shadow motion-reduce:transition-none',
+				'group/card flex flex-col overflow-hidden rounded-4xl border bg-card text-sm text-card-foreground',
+				tone === 'default' && variant !== 'stat' && 'in-data-landing-page:shadow-sm',
 				layout === 'default' && 'gap-6 py-6',
 				layout === 'horizontal' && 'p-0 gap-0 md:flex-row',
 				size === 'compact' && 'gap-0 py-3 md:py-4',
@@ -68,17 +66,16 @@ function Card({
 				size === 'spending' && 'gap-0 p-4 md:p-6',
 				// A notice that explains a state and what to do about it (a receipt that could not be read): 16px padding, 12px between its parts.
 				size === 'notice' && 'gap-3 p-4',
-				variant === 'stat' && 'rounded-2xl shadow-none ring-1 ring-inset ring-slate-200 dark:ring-border',
+				variant === 'stat' && 'rounded-2xl ring-1 ring-inset ring-slate-200 dark:ring-border',
 				tone === 'info' &&
-					'bg-feedback-info-subtle text-feedback-info-strong shadow-none ring-1 ring-inset ring-feedback-info-tint dark:bg-feedback-info-subtle dark:text-feedback-info-strong dark:ring-feedback-info-tint',
+					'bg-feedback-info-subtle text-feedback-info-strong ring-1 ring-inset ring-feedback-info-tint dark:bg-feedback-info-subtle dark:text-feedback-info-strong dark:ring-feedback-info-tint',
 				tone === 'success' &&
-					'bg-feedback-success-subtle text-feedback-success-strong shadow-none ring-1 ring-inset ring-feedback-success-tint dark:bg-feedback-success-subtle dark:text-feedback-success-strong dark:ring-feedback-success-tint',
+					'bg-feedback-success-subtle text-feedback-success-strong ring-1 ring-inset ring-feedback-success-tint dark:bg-feedback-success-subtle dark:text-feedback-success-strong dark:ring-feedback-success-tint',
 				tone === 'danger' &&
-					'bg-feedback-error-subtle text-feedback-error-strong shadow-none ring-1 ring-inset ring-feedback-error-tint dark:bg-feedback-error-subtle dark:text-feedback-error-strong dark:ring-feedback-error-tint',
-				tone === 'muted' && 'bg-muted shadow-none ring-0',
-				interactive && 'hover:shadow-md',
+					'bg-feedback-error-subtle text-feedback-error-strong ring-1 ring-inset ring-feedback-error-tint dark:bg-feedback-error-subtle dark:text-feedback-error-strong dark:ring-feedback-error-tint',
+				tone === 'muted' && 'bg-muted ring-0',
 				'has-data-[slot=card-banner]:p-0',
-				variant === 'premium' && 'shadow-md',
+				variant === 'premium' && 'in-data-landing-page:shadow-md',
 				variant === 'accent' && 'border border-primary/30 bg-primary/5',
 				variant === 'ghost' && 'bg-transparent border-dashed border-2',
 				className,

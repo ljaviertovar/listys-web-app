@@ -28,7 +28,7 @@ function SectionBreak({ testId }: { testId: string }) {
 // how to start, sharing, the remaining questions and the close.
 export default function Page() {
 	return (
-		<>
+		<div data-landing-page data-testid='home-page'>
 			<RevealObserver />
 			<HeroSection />
 			<div data-testid='home-page-middle'>
@@ -47,6 +47,6 @@ export default function Page() {
 			</div>
 			<SectionBreak testId='home-page-break-close' />
 			<GetStartedSection />
-		</>
+		</div>
 	)
 }
