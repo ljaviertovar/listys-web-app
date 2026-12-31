@@ -98,6 +98,8 @@ These are measurement definitions. Baselines, instrumentation coverage and targe
 ## 10. Constraints
 
 - Receipt totals and prices depend on captured receipt data and owner review. Comparison requires compatible units.
+- Receipt reading sums quantities for repeated purchases with matching descriptions, product codes (when printed),
+  units and unit prices. Discounts, deposits and returns stay on separate lines.
 - A trip estimate uses known item prices. Spending uses eligible recorded receipt totals. Category breakdowns derive
   from extracted lines and can differ from the paid total.
 - Gemini or OpenAI handles OCR according to the configured provider. See [data handling](../privacy/taste-profile.md)
