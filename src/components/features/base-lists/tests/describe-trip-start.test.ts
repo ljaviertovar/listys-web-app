@@ -73,6 +73,5 @@ describe('describeTripStart', () => {
 
 		expect(trip.onlyChecked).toBe(false)
 		expect(trip.notice).toMatchObject({ tone: 'warning', title: 'Nothing checked at FreshCo' })
-		expect(sentence(trip)).toBe('This trip starts with all 3 items, FreshCo’s 1 first. Your 1 checked item stays checked until you buy it.')
 	})
 })

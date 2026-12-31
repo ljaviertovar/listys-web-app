@@ -34,7 +34,7 @@ The sections below include historical verification against the approved developm
 
 ## Next-trip checks (2026-11-26)
 
-Items on a list can be checked for the next trip. A trip can take only those, buying an item clears its check, and the
+Items on a list can be checked for the next trip. Starting a trip clears the checks of the included items, and the
 checks [save in the background](../architecture/architecture.md#next-trip-check-synchronization) as grouped requests.
 Evidence: [specification](../../openspec/specs/needed-items/spec.md),
 [sync module](../../src/components/features/base-lists/items/sync/),
