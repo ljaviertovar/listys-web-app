@@ -105,7 +105,7 @@ returns `200` with `{ "data": { "updated": 2 } }` when both rows change.
 
 The web client groups taps before calling this operation; see
 [client synchronization](../architecture/architecture.md#next-trip-check-synchronization). To start a trip with the
-checked items, `POST /shopping-sessions` accepts `only_needed` (see [request boundaries](#request-boundaries)).
+checked items, `POST /shopping-sessions` accepts `only_needed` (see [request boundaries](#request-boundaries)). A successful start clears the checks of the included items in the same transaction; other checks remain unchanged.
 
 ### Likely-needed items (removed)
 

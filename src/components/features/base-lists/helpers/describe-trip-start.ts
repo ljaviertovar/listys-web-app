@@ -96,7 +96,7 @@ export function describeTripStart({
 
 	if (checked.length > 0) {
 		const first = storeItems.length > 0 ? `, ${store.name}’s ${storeItems.length} first` : ''
-		const kept = checked.length === 1 ? 'item stays checked until you buy it' : 'items stay checked until you buy them'
+		const kept = checked.length === 1 ? 'item stays checked for another trip' : 'items stay checked for another trip'
 		return {
 			...base,
 			notice: {
