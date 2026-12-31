@@ -62,7 +62,11 @@ export function AddItemForm({ target, isLocked = false, onCancel }: AddItemFormP
 	return (
 		<form
 			data-testid='add-item-form'
-			onSubmit={form.handleSubmit(submit)}
+			onSubmit={event => {
+				// Sheet content can be portalled through a parent form in the React tree.
+				event.stopPropagation()
+				void form.handleSubmit(submit)(event)
+			}}
 			noValidate
 			className='flex flex-col gap-4 px-1'
 		>
