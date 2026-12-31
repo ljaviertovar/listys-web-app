@@ -47,14 +47,17 @@ export interface FittedSize {
 }
 
 /**
- * How big to draw a photo: 100% is the largest size that still fits the room it has (after any quarter turn), and the zoom
- * multiplies that, so each step looks like the same enlargement whatever the shape of the photo or the screen.
+ * Fit the whole photo at minimum zoom. For tall receipts, extend the zoom range so its maximum
+ * reaches the available width even when four times the fitted size would still be too narrow.
  */
 export function fittedSize(natural: Size, room: Size, zoom: number, sideways: boolean): FittedSize {
 	const turnedWidth = sideways ? natural.height : natural.width
 	const turnedHeight = sideways ? natural.width : natural.height
 	const fit = Math.min(room.width / turnedWidth, room.height / turnedHeight)
-	const width = natural.width * fit * zoom
-	const height = natural.height * fit * zoom
+	const widthFit = room.width / turnedWidth
+	const extraScale = Math.max(0, widthFit - fit * MAX_ZOOM)
+	const scale = fit * zoom + extraScale * ((zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM))
+	const width = natural.width * scale
+	const height = natural.height * scale
 	return { width, height, boxWidth: sideways ? height : width, boxHeight: sideways ? width : height }
 }
