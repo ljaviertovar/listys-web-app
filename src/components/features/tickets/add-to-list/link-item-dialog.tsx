@@ -100,7 +100,7 @@ function LinkItemForm({ listName, lineName, currentItemId, items, onCancel, onLi
 			data-testid='link-item-form'
 			onSubmit={submit}
 			noValidate
-			className='flex h-[min(60dvh,34rem)] min-h-0 flex-col gap-4 overflow-hidden px-0.5 py-1'
+			className='flex h-[min(60dvh,34rem)] min-h-0 flex-col gap-4 px-0.5 py-1'
 		>
 			<ItemContextRow
 				name={formatItemName(lineName)}
