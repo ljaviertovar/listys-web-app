@@ -2,7 +2,7 @@ import { ApiServiceError, ErrorCode } from '@/lib/api/http'
 import { OCR_BUSY_MESSAGE, OCR_MODELS, OCR_REQUEST_TIMEOUT_MS, OCR_STALE_AFTER_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '@/lib/config/ocr-policy'
 import type { createAuthenticatedClient } from '@/lib/api/auth'
 import { extractGeminiText, generateWithModelFallback } from '../../../../supabase/functions/_shared/ocr-outcome'
-import { RECEIPT_LINE_ITEM_INSTRUCTIONS } from '../../../../supabase/functions/_shared/receipt-items'
+import { groupReceiptPurchases, RECEIPT_LINE_ITEM_INSTRUCTIONS } from '../../../../supabase/functions/_shared/receipt-items'
 import { agreeOnPurchaseDate, parseOcrPayload, purchaseDateToStore, receiptMetadataInstructions } from '../../../../supabase/functions/_shared/receipt-store'
 
 type Supabase = Awaited<ReturnType<typeof createAuthenticatedClient>>['supabase']
@@ -57,8 +57,6 @@ export async function requestTicketOcr(supabase: Supabase, userId: string, ticke
   throw new ApiServiceError(status, ErrorCode.INTERNAL_ERROR, message)
 }
 
-type ReceiptItem = { name: string; quantity: number; unit: string; price: number | null; category: string | null }
-
 async function runGeminiTicketOcr(supabase: Supabase, userId: string, ticketId: string, imageUrls: string[], attemptStartedAt: string, signal: AbortSignal) {
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) throw new Error('OCR provider is not configured')
@@ -67,7 +65,7 @@ async function runGeminiTicketOcr(supabase: Supabase, userId: string, ticketId: 
   const { data: processing, error: processingError } = await supabase.from('tickets').update({ ocr_status: 'processing', ocr_attempts: (ticket.ocr_attempts ?? 0) + 1 }).eq('id', ticketId).eq('user_id', userId).eq('processed_at', attemptStartedAt).eq('ocr_status', 'pending').select('id').maybeSingle()
   if (processingError || !processing) throw new Error('Receipt attempt is no longer current')
   const results = await Promise.all(imageUrls.map(async (imageUrl, index) => {
-    const prompt = `You are a strict receipt extractor. Extract every product into JSON. RULES: Never use null for quantity/unit (default to 1 and "unit").\n${RECEIPT_LINE_ITEM_INSTRUCTIONS}\nITEM SCHEMA: {"name":"string","category":"string","quantity":number,"unit":"string","price":number|null}\n${receiptMetadataInstructions(index, imageUrls.length)}`
+    const prompt = `You are a strict receipt extractor. Extract every product into JSON. RULES: Never use null for quantity/unit (default to 1 and "unit").\n${RECEIPT_LINE_ITEM_INSTRUCTIONS}\nITEM SCHEMA: {"name":"string","category":"string","quantity":number,"unit":"string","price":number|null,"product_code":"string"|null,"line_type":"purchase"|"discount"|"deposit"|"return"|null}\n${receiptMetadataInstructions(index, imageUrls.length)}`
     const imageResponse = await fetch(imageUrl, { signal })
     if (!imageResponse.ok) throw new Error('Could not load receipt image')
     const bytes = new Uint8Array(await imageResponse.arrayBuffer())
@@ -84,9 +82,21 @@ async function runGeminiTicketOcr(supabase: Supabase, userId: string, ticketId: 
     if ('reason' in answer) throw new Error(answer.reason)
     return parseOcrPayload(answer.text)
   }),)
-  const items = results.flatMap(result => result.items as ReceiptItem[])
+  const items = results.flatMap(result => result.items)
+    .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item))
+    .map(item => ({
+      name: typeof item.name === 'string' && item.name.trim() ? item.name : 'Unknown',
+      quantity: Number(item.quantity) || 1,
+      unit: typeof item.unit === 'string' && item.unit.trim() ? item.unit : 'unit',
+      price: typeof item.price === 'number' && Number.isFinite(item.price) ? item.price : null,
+      category: typeof item.category === 'string' ? item.category : null,
+      productCode: item.product_code,
+      lineType: item.line_type,
+    }))
   if (!items.length) throw new Error('No receipt items were extracted')
-  const rows = items.map(item => ({ ticket_id: ticketId, name: String(item.name || 'Unknown'), quantity: Number(item.quantity) || 1, unit: String(item.unit || 'unit'), price: typeof item.price === 'number' ? item.price : null, category: item.category }))
+  const rows = groupReceiptPurchases(items).map(({ name, quantity, unit, price, category }) => ({
+    ticket_id: ticketId, name, quantity, unit, price, category,
+  }))
   const { data: current } = await supabase.from('tickets').select('id').eq('id', ticketId).eq('user_id', userId).eq('processed_at', attemptStartedAt).eq('ocr_status', 'processing').maybeSingle()
   if (!current) throw new Error('Receipt attempt is no longer current')
   const { error: deleteError } = await supabase.from('ticket_items').delete().eq('ticket_id', ticketId)

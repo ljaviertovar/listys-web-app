@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { decideOcrOutcome, extractChatCompletionText, fetchWithRetry } from '../_shared/ocr-outcome.ts'
-import { RECEIPT_LINE_ITEM_INSTRUCTIONS } from '../_shared/receipt-items.ts'
+import { groupReceiptPurchases, RECEIPT_LINE_ITEM_INSTRUCTIONS } from '../_shared/receipt-items.ts'
 import { agreeOnPurchaseDate, parseOcrPayload, purchaseDateToStore, receiptMetadataInstructions } from '../_shared/receipt-store.ts'
 import { OCR_PROCESSING_TIMEOUT_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '../_shared/ocr-policy.ts'
 
@@ -21,6 +21,8 @@ interface ReceiptItem {
   unit: string | null
   price: number | null
   category: string | null
+  productCode: unknown
+  lineType: unknown
 }
 
 interface ImageResult {
@@ -59,7 +61,7 @@ async function processImage(
        - The system only removes overlaps at photo boundaries; repeated product rows are preserved`
     : ''
 
-  // NOTE: output schema MUST match ReceiptItem (name, quantity, unit, price, category)
+  // The output schema must match the fields read from the OCR response.
   const prompt = `You are a receipt line-item extractor.
 
 ${positionContext}
@@ -79,7 +81,9 @@ Each item in "items" has this EXACT structure:
     "category": string | null,
     "quantity": number | null,
     "unit": string | null,
-    "price": number | null
+    "price": number | null,
+    "product_code": string | null,
+    "line_type": "purchase" | "discount" | "deposit" | "return" | null
   }
 ]
 
@@ -103,14 +107,6 @@ QUANTITY & UNIT (CONSERVATIVE):
   - weight patterns: "0.510 kg", "0.425 Kg", "1.25 lb"
   - count patterns: "(2)", "2x", "2 x"
 - If you see "x" without a clear number, do NOT set unit to "x". Use null.
-
-PRICE (BEST-EFFORT, NO COMPUTATION):
-- Do NOT compute or validate prices.
-- If a price is clearly printed on the same line as the product name, extract it.
-- If the product name is on one line and the price is on the immediately next line AND it clearly belongs to that same product name, extract it.
-- Otherwise set price = null (but include the item).
-- Parse "$2.80", "2.80", "2,80" as 2.80.
-- Never reuse the same weight value or total price across different produce items unless it is explicitly printed that way.
 
 PRODUCE LINE RULE (CRITICAL):
 - If a produce line contains a PLU code (4-6 digits) AND a weight (e.g., "0.425 Kg") AND an "@" unit price AND a final total,
@@ -193,6 +189,8 @@ ${receiptMetadataInstructions(imageIndex, totalImages)}
         unit: typeof x.unit === 'string' ? x.unit : null,
         price:
           typeof x.price === 'number' && Number.isFinite(x.price) ? x.price : null,
+        productCode: x.product_code,
+        lineType: x.line_type,
       }))
       .filter((x: ReceiptItem) => x.name.trim().length > 0)
 
@@ -218,6 +216,7 @@ function mergeItems(allItems: ReceiptItem[][]): ReceiptItem[] {
 
   for (let imgIndex = 0; imgIndex < allItems.length; imgIndex++) {
     const imageItems = allItems[imgIndex] ?? []
+    const previousTail = merged.slice(-BORDER_LOOKBACK)
 
     for (let itemIndex = 0; itemIndex < imageItems.length; itemIndex++) {
       const item = imageItems[itemIndex]
@@ -228,11 +227,9 @@ function mergeItems(allItems: ReceiptItem[][]): ReceiptItem[] {
         continue
       }
 
-      const tail = merged.slice(-BORDER_LOOKBACK)
-      const isDup = tail.some((prev) => isBorderDuplicate(prev, item))
-
-      if (!isDup) merged.push(item)
-      else console.log(`Skipping border duplicate: "${item.name}"`)
+      const duplicateIndex = previousTail.findIndex((prev) => isBorderDuplicate(prev, item))
+      if (duplicateIndex < 0) merged.push(item)
+      else previousTail.splice(duplicateIndex, 1)
     }
   }
 
@@ -240,6 +237,8 @@ function mergeItems(allItems: ReceiptItem[][]): ReceiptItem[] {
 }
 
 function isBorderDuplicate(a: ReceiptItem, b: ReceiptItem): boolean {
+  if (a.productCode !== b.productCode || a.lineType !== b.lineType || a.price !== b.price || a.quantity !== b.quantity) return false
+  if (normalizeUnit(a.unit ?? 'unit') !== normalizeUnit(b.unit ?? 'unit')) return false
   const aName = normalizeNameForCompare(a.name)
   const bName = normalizeNameForCompare(b.name)
   if (!aName || !bName) return false
@@ -430,7 +429,7 @@ serve(async (req: Request) => {
 
     signal.throwIfAborted()
     // Merge items from all images, removing border duplicates
-    const mergedItems = mergeItems(allItemsPerImage)
+    const mergedItems = groupReceiptPurchases(mergeItems(allItemsPerImage))
     // A name the ticket already has (sent by a client or read earlier) is never overwritten.
     const purchaseDate = purchaseDateToStore(agreeOnPurchaseDate(purchaseDates), purchaseDateByUser)
     const extractedStoreName = ticketRow?.store_name ? null : storeNameFromHeader
@@ -453,7 +452,7 @@ serve(async (req: Request) => {
         name: item.name,
         quantity: item.quantity || 1,
         unit: item.unit || null,
-        price: item.price || null,
+        price: item.price,
         category: item.category ? toTitleCase(item.category) : null,
       }))
 
