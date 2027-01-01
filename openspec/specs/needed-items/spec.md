@@ -7,7 +7,7 @@ solo eso.
 
 ## Requirements
 
-### Requirement: Items stay checked until they are bought
+### Requirement: Items stay checked until included in a trip
 
 Cada artículo de una lista base SHALL poder marcarse y desmarcarse como necesario para el próximo viaje. La marca SHALL
 guardarse en el servidor: sobrevive a salir de la pantalla, cerrar la aplicación o cambiar de dispositivo, y la ven todos

@@ -68,7 +68,7 @@ function EmptyTitle({ className, variant = "default", ...props }: React.Componen
       data-slot="empty-title"
       className={cn(
         "font-display text-lg font-medium tracking-tight",
-        variant === "ticket" && "text-2xl leading-none font-extrabold tracking-[-0.035em]",
+        variant === "ticket" && "text-2xl leading-none font-bold tracking-[-0.035em]",
         className
       )}
       {...props}

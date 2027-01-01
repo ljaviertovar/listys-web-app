@@ -133,7 +133,7 @@ type TripLabelProps = { label: string; caption: string; count: string; below?: b
 function TripLabel({ label, caption, count, below = false }: TripLabelProps) {
 	return (
 		<div className={cn('mb-2.5 flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1 px-1.5', below && 'md:mt-3.5 md:mb-0')}>
-			<b className='hidden font-display text-2xl font-extrabold tracking-tight text-paper-ink md:block'>{label}</b>
+			<b className='hidden font-display text-2xl font-bold tracking-tight text-paper-ink md:block'>{label}</b>
 			<MonoLabel>{caption}</MonoLabel>
 			<MonoLabel className='md:hidden'>{count}</MonoLabel>
 		</div>

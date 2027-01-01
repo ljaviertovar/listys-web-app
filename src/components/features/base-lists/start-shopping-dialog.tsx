@@ -15,7 +15,7 @@ import { createStore } from '@/lib/api/endpoints/stores'
 import { buildSessionPriceEstimate, startedSessionHref } from '@/components/features/shopping-sessions'
 import { createShoppingSession } from '@/lib/api/endpoints'
 import useActiveSessionStore from '@/stores/active-session'
-import { cn, formatCurrency, formatItemName } from '@/utils'
+import { broadcastListActivity, cn, formatCurrency, formatItemName } from '@/utils'
 import type { BaseListItemWithStoreSummary, Store } from '@/types'
 
 import { describeTripStart } from './helpers/describe-trip-start'
@@ -104,7 +104,12 @@ export function StartShoppingDialog({
 			if (data?.id) {
 				// Update store optimistically
 				setActiveSession({ id: data.id, name: data.name, store_id: data.store_id, base_list_id: baseListId, isOwned: true })
-				router.push(startedSessionHref(data.id))
+			if (trip.onlyChecked) {
+				broadcastListActivity(`list_activity_${baseListId}`)
+				// Discard the cached list so returning to it shows the consumed checks.
+				router.refresh()
+			}
+			router.push(startedSessionHref(data.id))
 				// Keep the sheet open with the spinner until navigation completes
 			} else {
 				router.refresh()

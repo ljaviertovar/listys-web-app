@@ -2,7 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { encode as base64Encode } from 'https://deno.land/std@0.168.0/encoding/base64.ts'
 import { decideOcrOutcome, extractGeminiText, generateWithModelFallback } from '../_shared/ocr-outcome.ts'
-import { RECEIPT_LINE_ITEM_INSTRUCTIONS } from '../_shared/receipt-items.ts'
+import { groupReceiptPurchases, RECEIPT_LINE_ITEM_INSTRUCTIONS } from '../_shared/receipt-items.ts'
 import { agreeOnPurchaseDate, parseOcrPayload, purchaseDateToStore, receiptMetadataInstructions } from '../_shared/receipt-store.ts'
 import { OCR_MODELS, OCR_PROCESSING_TIMEOUT_MS, OCR_TIMEOUT_MESSAGE, OCR_UNAVAILABLE_MESSAGE } from '../_shared/ocr-policy.ts'
 
@@ -22,6 +22,8 @@ interface ReceiptItem {
   unit: string
   price: number | null
   category: string | null
+  productCode: unknown
+  lineType: unknown
 }
 
 interface ImageResult {
@@ -77,7 +79,7 @@ async function processImage(
   const prompt = `You are a strict receipt extractor. Extract every product into JSON.
   RULES: Never use null for quantity/unit (default to 1 and "unit").
   ${RECEIPT_LINE_ITEM_INSTRUCTIONS}
-  ITEM SCHEMA: {"name": "string", "category": "string", "quantity": number, "unit": "string", "price": number|null}
+  ITEM SCHEMA: {"name": "string", "category": "string", "quantity": number, "unit": "string", "price": number|null, "product_code": "string"|null, "line_type": "purchase"|"discount"|"deposit"|"return"|null}
   ${positionContext}
   ${receiptMetadataInstructions(imageIndex, totalImages)}`;
 
@@ -130,7 +132,9 @@ async function processImage(
       category: typeof x?.category === 'string' && x.category ? x.category : null,
       quantity: isFinite(parseFloat(String(x?.quantity))) ? parseFloat(String(x?.quantity)) : 1,
       unit: x?.unit ? String(x.unit) : 'unit',
-      price: typeof x?.price === 'number' ? x.price : null,
+      price: typeof x?.price === 'number' && Number.isFinite(x.price) ? x.price : null,
+      productCode: x?.product_code,
+      lineType: x?.line_type,
     }));
     console.log(`[DEBUG] Mapped ${mapped.length} items from image ${imageIndex + 1}`);
     return { items: mapped, storeName, total, purchaseDate, failure: null };
@@ -138,23 +142,6 @@ async function processImage(
     console.error('[ERROR] Gemini answer was not valid JSON');
     return { items: [], storeName: null, total: null, purchaseDate: null, failure: 'Gemini answer was not valid JSON' };
   }
-}
-
-/* --- MERGE LOGIC --- */
-
-function mergeItems(allItems: ReceiptItem[][]): ReceiptItem[] {
-  const merged: ReceiptItem[] = [];
-  const flat = allItems.flat();
-  const seen = new Set();
-
-  for (const item of flat) {
-    const id = `${item.name.toLowerCase().replace(/\s/g, '')}-${item.price}`;
-    if (!seen.has(id)) {
-      merged.push(item);
-      seen.add(id);
-    }
-  }
-  return merged;
 }
 
 /* --- SERVIDOR --- */
@@ -227,7 +214,7 @@ serve(async (req) => {
 
     signal.throwIfAborted();
     console.log('[DEBUG] All images processed. Results:', allResults.map(r => r.items.length));
-    const mergedItems = mergeItems(allResults.map(r => r.items));
+    const mergedItems = groupReceiptPurchases(allResults.flatMap(result => result.items));
     // A name the ticket already has (sent by a client or read earlier) is never overwritten.
     // A date the person set stays; a new read only fills a missing or read one.
     const purchaseDate = purchaseDateToStore(agreeOnPurchaseDate(allResults.map(result => result.purchaseDate)), ticket?.purchase_date_by_user === true);

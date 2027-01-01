@@ -10,7 +10,7 @@ interface Props {
 }
 
 /**
- * The dark photo surface both dashboard heroes share (24px radius, `card` shadow). Active sessions use art-directed
+ * The dark photo surface both dashboard heroes share. Active sessions use art-directed
  * mobile and desktop crops, with a near-black scrim that keeps the text readable over each image.
  */
 export function HeroSurface({ testId, labelledBy, variant = 'default', children }: Props) {
@@ -18,7 +18,7 @@ export function HeroSurface({ testId, labelledBy, variant = 'default', children 
 		<section
 			data-testid={testId}
 			aria-labelledby={labelledBy}
-			className={`relative isolate flex items-center overflow-hidden rounded-3xl bg-slate-900 text-white shadow-[0_6px_20px_-8px_rgba(21,23,27,0.25)] ${variant === 'expanded' ? 'min-h-100 md:min-h-112' : 'min-h-0 md:min-h-[330px]'}`}
+			className={`relative isolate flex items-center overflow-hidden rounded-3xl bg-slate-900 text-white ${variant === 'expanded' ? 'min-h-100 md:min-h-112' : 'min-h-0 md:min-h-[330px]'}`}
 		>
 			<picture className='absolute inset-0 -z-20'>
 				<source media='(min-width: 768px)' srcSet='/images/dashboard/desktop-session.webp' />
