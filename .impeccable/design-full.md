@@ -24,7 +24,7 @@ The page is a till receipt that turned into a useful list. Its vocabulary:
 - **Paper and ink.** `paper` is the ground, `paper-ink` carries headlines and ruled lines, `paper-text` the running copy,
   `paper-muted` secondary text. `paper-sunken` fills bands and ghost bars; `paper-line` is decorative only (perforations,
   dotted leaders), never a control border.
-- **Type.** Bricolage Grotesque for display headlines (extra-bold, tight negative tracking); Source Sans 3 for copy;
+- **Type.** Instrument Sans for display headlines (bold 700, tight negative tracking) and for copy;
   IBM Plex Mono, uppercase and tracked, for anything a receipt would print: labels, codes, amounts, dates, tallies.
 - **Receipt devices.** Torn or perforated edges between sections (`Perforation`), dotted-leader tally rows ending in a
   ruled total, receipt numbering ("No. 0001") only inside the printed receipt pictures, a decorative barcode, a closing

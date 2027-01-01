@@ -105,7 +105,6 @@ export function HistorySessionCard({ session, href }: Props) {
 		<>
 			<Card
 				size='object'
-				interactive
 				data-testid={testId}
 			>
 				<ObjectCardBody>

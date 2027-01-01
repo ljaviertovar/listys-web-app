@@ -43,7 +43,7 @@ export function ReceiptTicketHeader({ title, back, status, dates, details, facts
 				className='w-full max-w-xl'
 			>
 				<div className='flex items-start justify-between gap-3'>
-					<h1 className='line-clamp-2 min-w-0 font-display text-xl leading-tight font-extrabold break-words'>{title}</h1>
+					<h1 className='line-clamp-2 min-w-0 font-display text-xl leading-tight font-bold break-words'>{title}</h1>
 					<div className='shrink-0 pt-0.5'>{status}</div>
 				</div>
 				<p className='mt-1 font-mono text-xs tracking-wide text-muted-foreground uppercase'>{dates}</p>

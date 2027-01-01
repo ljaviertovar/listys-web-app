@@ -68,7 +68,6 @@ export function TicketCard({
 	return (
 		<Card
 			size='object'
-			interactive={showDetails}
 			data-testid={`ticket-card-${id}`}
 			data-status={ticketStatus}
 		>

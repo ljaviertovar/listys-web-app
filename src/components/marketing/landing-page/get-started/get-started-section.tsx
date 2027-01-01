@@ -37,7 +37,7 @@ export function GetStartedSection() {
 					>
 						{LANDING_GET_STARTED.priceNote}
 					</MonoLabel>
-					<h2 className='mt-5.5 max-w-[14ch] text-[32px] leading-[1.02] font-extrabold tracking-[-0.04em] text-paper-ink md:mt-7 md:text-[clamp(30px,3.6vw,46px)]'>
+					<h2 className='mt-5.5 max-w-[14ch] text-[32px] leading-[1.02] font-bold tracking-[-0.04em] text-paper-ink md:mt-7 md:text-[clamp(30px,3.6vw,46px)]'>
 						{LANDING_GET_STARTED.title}
 					</h2>
 					<p className='mt-3 max-w-[30em] text-base md:mt-4 md:text-lg'>

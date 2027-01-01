@@ -106,7 +106,7 @@ function StepTicket({ step }: { step: Step }) {
 				{step.fragment}
 			</div>
 			<div className='px-1.5 pt-4 md:pt-5.5'>
-				<h3 className='text-[23px] leading-[1.05] font-extrabold tracking-[-0.035em] text-paper-ink md:text-[clamp(24px,2.3vw,30px)]'>
+				<h3 className='text-[23px] leading-[1.05] font-bold tracking-[-0.035em] text-paper-ink md:text-[clamp(24px,2.3vw,30px)]'>
 					{step.title}
 				</h3>
 				<p className='mt-2 text-base leading-relaxed md:mt-2.5'>{step.text}</p>

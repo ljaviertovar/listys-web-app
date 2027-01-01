@@ -76,7 +76,6 @@ export function EntityCard({
 	return (
 		<Card
 			size='object'
-			interactive={Boolean(href && linkLabel && !footerAction)}
 			role='article'
 			data-testid={testId}
 		>

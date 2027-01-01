@@ -5,26 +5,11 @@ import { PwaRegister } from '@/components/features/pwa'
 
 import localFont from 'next/font/local'
 
-const sourceSans3 = localFont({
-	src: '../../public/fonts/source-sans-3.woff2',
-	weight: '400 900',
-	variable: '--font-source-sans-3',
+const instrumentSans = localFont({
+	src: '../../public/fonts/instrument-sans.woff2',
+	weight: '400 700',
+	variable: '--font-instrument-sans',
 	display: 'swap',
-})
-
-const bricolageGrotesque = localFont({
-	src: '../../public/fonts/bricolage-grotesque.woff2',
-	weight: '700 800',
-	variable: '--font-bricolage-grotesque',
-	display: 'swap',
-})
-
-const bricolageGrotesqueBrand = localFont({
-	src: '../../public/fonts/bricolage-grotesque-semibold.woff2',
-	weight: '600',
-	variable: '--font-bricolage-grotesque-brand',
-	display: 'swap',
-	preload: false,
 })
 
 const ibmPlexMono = localFont({
@@ -109,7 +94,7 @@ export default function RootLayout({
 		<html
 			lang='en'
 			suppressHydrationWarning
-			className={`${sourceSans3.variable} ${bricolageGrotesque.variable} ${bricolageGrotesqueBrand.variable} ${ibmPlexMono.variable}`}
+			className={`${instrumentSans.variable} ${ibmPlexMono.variable}`}
 		>
 			<body className='font-sans relative scroll-smooth focus:scroll-auto'>
 				<ThemeProvider
