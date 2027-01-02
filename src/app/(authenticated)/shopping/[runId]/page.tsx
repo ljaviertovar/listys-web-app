@@ -103,7 +103,7 @@ export default async function ShoppingRunPage({
 		ranTrip
 			? supabase
 					.from('tickets')
-					.select('id, ocr_status, total_items, total_amount, store:stores(id, name)')
+					.select('id, ocr_status, total_items, total_amount, review_reason, created_at, store:stores(id, name)')
 					.eq('user_id', user.id)
 					.eq('uploaded_from_session_id', runId)
 					.is('shopping_session_id', null)

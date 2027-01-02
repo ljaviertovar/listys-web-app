@@ -1,4 +1,4 @@
-import type { Database } from '@/types/database.types'
+import type { Database } from '@/types/database'
 import type { StoreHistoryEntry, StorePriceEntry } from '@/components/features/base-lists/items/helpers/item-store-summary'
 
 export type BaseList = Database['public']['Tables']['base_lists']['Row']

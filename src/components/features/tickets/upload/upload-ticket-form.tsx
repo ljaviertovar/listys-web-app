@@ -19,7 +19,7 @@ import { MAX_IMAGES_PER_TICKET } from '@/lib/config/limits'
 import { UploadTicketPhotos } from './upload-ticket-photos'
 import { ReceiptCameraScanner } from './scanner/receipt-camera-scanner'
 import { usePhotoPicker } from './hooks/use-photo-picker'
-import { buildUploadFormData } from './helpers/build-upload-form-data'
+import { ReceiptUploadError, uploadReceipt } from './helpers/upload-receipt'
 import { getUploadSuccessOutcome } from './helpers/upload-success'
 
 interface Props {
@@ -39,7 +39,7 @@ export function UploadTicketForm({ onSuccess, initialFiles, shoppingSessionId, o
 	const [loading, setLoading] = useState(false)
 	const [scannerOpen, setScannerOpen] = useState(false)
 	const [scannerMessage, setScannerMessage] = useState<string | null>(null)
-	const { previews, rejections, addFiles, removePhoto, dismissRejection } = usePhotoPicker(MAX_IMAGES_PER_TICKET)
+	const { previews, rejections, addFiles, removePhoto, movePhoto, dismissRejection } = usePhotoPicker(MAX_IMAGES_PER_TICKET)
 	// The scanner's Photos button opens the device picker through this input, since the field's own input may be hidden.
 	const deviceInputRef = useRef<HTMLInputElement>(null)
 	const handleScannerExit = useCallback((message?: string) => {
@@ -100,20 +100,7 @@ export function UploadTicketForm({ onSuccess, initialFiles, shoppingSessionId, o
 		setLoading(true)
 
 		try {
-			const formData = buildUploadFormData(data.files, shoppingSessionId)
-
-			const response = await fetch('/api/v1/tickets', {
-				method: 'POST',
-				body: formData,
-			})
-
-			const result = await response.json()
-
-			if (!response.ok) {
-				throw new Error('We couldn’t upload your receipt. Check your connection and try again.')
-			}
-
-			const ticketId = result.data.ticketId
+			const ticketId = await uploadReceipt(data.files, shoppingSessionId)
 			const outcome = getUploadSuccessOutcome({ ticketId, fromTrip: Boolean(shoppingSessionId) })
 			toast.success('Receipt uploaded', { description: outcome.toastDescription })
 			onSuccess?.()
@@ -122,7 +109,9 @@ export function UploadTicketForm({ onSuccess, initialFiles, shoppingSessionId, o
 			}
 		} catch (err) {
 			console.error('Failed to upload receipt:', err)
-			toast.error('Could not upload receipt', { description: 'Check your connection and try again.' })
+			toast.error('Could not upload receipt', {
+				description: err instanceof ReceiptUploadError ? err.message : 'Check your connection and try again.',
+			})
 		} finally {
 			setLoading(false)
 		}
@@ -168,6 +157,7 @@ export function UploadTicketForm({ onSuccess, initialFiles, shoppingSessionId, o
 						setScannerOpen(true)
 					}}
 					onRemove={removePhoto}
+					onMove={movePhoto}
 					onDismissRejection={dismissRejection}
 					/>
 				{scannerOpen ? (

@@ -20,12 +20,16 @@ export interface PurchaseDateInfo {
 	/** The person chose the date: reading the receipt again keeps it. */
 	byUser: boolean
 	uploadedAt: string | null
+	/** The read was not sure of this day: the field asks the person to confirm it or choose another. */
+	needsConfirmation?: boolean
 	/** The receipt counts in This Month and All Time, so moving its date can move it to another month. */
 	countsInSpending: boolean
 }
 
 interface PurchaseDateFieldProps extends PurchaseDateInfo {
 	ticketId: string
+	/** The receipt was not read successfully (yet): the day cannot be changed. */
+	disabled?: boolean
 	embedded?: boolean
 }
 
@@ -47,14 +51,14 @@ function dateToDay(date: Date): string {
  * receipt, not found (the upload date stands in) or set by the person. The day is picked on a calendar (shadcn Popover and
  * Calendar), limited to the range the server accepts.
  */
-export function PurchaseDateField({ ticketId, day, byUser, uploadedAt, countsInSpending, embedded = false }: PurchaseDateFieldProps) {
+export function PurchaseDateField({ ticketId, day, byUser, uploadedAt, needsConfirmation = false, countsInSpending, disabled = false, embedded = false }: PurchaseDateFieldProps) {
 	const triggerId = useId()
 	const statusId = `${triggerId}-status`
 	const [open, setOpen] = useState(false)
 	const timeZone = useBrowserTimeZone()
 	const today = dayInTimeZone(new Date(), timeZone)
 	const shownDay = day ?? (uploadedAt ? dayInTimeZone(uploadedAt, timeZone) : today)
-	const { value, saving, error, savedMessage, canRetry, choose, retry } = useTicketPurchaseDate({ ticketId, shownDay, today, countsInSpending })
+	const { value, saving, error, savedMessage, canRetry, choose, confirm, retry } = useTicketPurchaseDate({ ticketId, shownDay, today, countsInSpending })
 	const weekday = weekdayOfDay(value)
 	const label = value
 		? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC', weekday: embedded && day ? 'short' : undefined }).format(new Date(`${value}T00:00:00Z`))
@@ -63,7 +67,10 @@ export function PurchaseDateField({ ticketId, day, byUser, uploadedAt, countsInS
 	let tone = 'text-muted-foreground'
 	let icon: IconSvgElement = Note01Icon
 	let message: ReactNode = embedded ? 'Read from the receipt' : 'Read from the receipt.'
-	if (saving) {
+	const askToConfirm = needsConfirmation && !byUser && !!day && !disabled
+	if (disabled) {
+		message = 'You can change the date once the receipt is read.'
+	} else if (saving) {
 		icon = Loading03Icon
 		message = 'Saving…'
 	} else if (savedMessage) {
@@ -78,12 +85,20 @@ export function PurchaseDateField({ ticketId, day, byUser, uploadedAt, countsInS
 				<span className='font-semibold'>Not found on the receipt.</span> The upload date is used until you set the date printed on it.
 			</>
 		)
+	} else if (askToConfirm) {
+		tone = 'text-feedback-warning'
+		icon = Alert02Icon
+		message = (
+			<>
+				<span className='font-semibold'>Check this date.</span> We weren’t sure which day on the receipt is the purchase date.
+			</>
+		)
 	} else if (byUser) {
 		icon = Edit02Icon
 		message = embedded ? 'Set by you' : 'Set by you.'
 	}
 	// The weekday is for checking the day against the paper; it only goes with a day that is a real one on the receipt.
-	const showWeekday = weekday && day && !saving && !savedMessage
+	const showWeekday = weekday && day && !saving && !savedMessage && !disabled
 
 	// An error takes the place of the status line (FormField shows one or the other).
 	const status = (
@@ -117,6 +132,7 @@ export function PurchaseDateField({ ticketId, day, byUser, uploadedAt, countsInS
 					variant={embedded ? 'ghost' : 'field'}
 					size={embedded ? 'icon-xl' : 'lg'}
 					data-empty={!value}
+					disabled={disabled}
 					aria-label={embedded ? 'Edit purchase date' : undefined}
 					aria-invalid={error ? true : undefined}
 					aria-describedby={error ? `${triggerId}-error` : statusId}
@@ -154,6 +170,11 @@ export function PurchaseDateField({ ticketId, day, byUser, uploadedAt, countsInS
 					{picker}
 				</FormField>
 			)}
+			{askToConfirm && !saving && !savedMessage ? (
+				<Button type='button' variant='secondary' size='lg' className='self-start' onClick={confirm} data-testid='purchase-date-confirm'>
+					Confirm This Date
+				</Button>
+			) : null}
 			{canRetry ? (
 				<Button type='button' variant='secondary' size='lg' className='self-start' onClick={retry}>
 					Try Again

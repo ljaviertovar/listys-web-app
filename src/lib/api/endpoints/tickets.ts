@@ -20,6 +20,11 @@ export async function updateTicketPurchaseDate(ticketId: string, purchaseDate: s
   return apiPatch<Pick<Ticket, 'purchase_date' | 'purchase_date_by_user'>>(`/api/v1/tickets/${ticketId}`, { purchase_date: purchaseDate })
 }
 
+/** Keeps a receipt that was flagged as a possible duplicate: the flag goes away and it counts like any other. */
+export async function keepTicket(ticketId: string) {
+  return apiPatch<{ possible_duplicate_of: null }>(`/api/v1/tickets/${ticketId}`, { possible_duplicate_of: null })
+}
+
 export async function updateTicketSpending(ticketId: string, include: boolean) {
   return apiPatch<Pick<Ticket, 'include_in_spending'>>(`/api/v1/tickets/${ticketId}`, { include_in_spending: include })
 }
@@ -120,4 +125,27 @@ export async function deleteTicket(id: string) {
 
 export async function retryTicketOCR(id: string) {
   return apiPost(`/api/v1/tickets/${id}/retry-ocr`)
+}
+
+export type ReceiptUploadLink = {
+  page_index: number
+  role: 'full' | 'start' | 'middle' | 'end'
+  url: string
+  fields: Record<string, string>
+  expires_at: string
+}
+
+/** Starts a receipt: declares the photos by checksum and gets one presigned upload link per photo. */
+export async function createReceiptUpload(payload: { page_count: number; sha256: string[]; shopping_session_id?: string }) {
+  return apiPost<{ ticket_id: string; uploads: ReceiptUploadLink[] }>('/api/v1/tickets', payload)
+}
+
+/** New links for the photos of a receipt that are still missing or damaged; an empty list means they are all there. */
+export async function refreshReceiptUpload(ticketId: string) {
+  return apiPost<{ ticket_id: string; uploads: ReceiptUploadLink[] }>(`/api/v1/tickets/${ticketId}/uploads`)
+}
+
+/** Tells the app the photos are uploaded; it checks S3 and queues the receipt to be read. */
+export async function completeReceiptUpload(ticketId: string) {
+  return apiPost<{ ticket_id: string; status: string }>(`/api/v1/tickets/${ticketId}/uploads:complete`)
 }

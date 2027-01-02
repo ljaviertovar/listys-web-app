@@ -2,6 +2,9 @@ import { MAX_TICKET_IMAGE_MB } from '@/lib/config/limits'
 
 export type PhotoVerdict = 'ok' | 'format' | 'size'
 
+/** Why a photo was left out: it cannot be used, or the receipt already has it. */
+export type PhotoRefusal = Exclude<PhotoVerdict, 'ok'> | 'duplicate'
+
 type PhotoLike = Pick<File, 'name' | 'type' | 'size'>
 
 const MAX_BYTES = MAX_TICKET_IMAGE_MB * 1024 * 1024
@@ -43,12 +46,16 @@ export function formatPhotoSize(bytes: number): string {
 }
 
 /** The short reason shown beside a refused photo's size. */
-export function rejectionReason(verdict: Exclude<PhotoVerdict, 'ok'>): string {
+export function rejectionReason(verdict: PhotoRefusal): string {
+	if (verdict === 'duplicate') return 'Already in this receipt'
 	return verdict === 'size' ? 'Too large' : 'Format not supported'
 }
 
 /** What is wrong with a photo that was left out, in words that say how to fix it. */
-export function rejectionMessage(name: string, verdict: Exclude<PhotoVerdict, 'ok'>): { title: string; hint: string } {
+export function rejectionMessage(name: string, verdict: PhotoRefusal): { title: string; hint: string } {
+	if (verdict === 'duplicate') {
+		return { title: `${name} is already in this receipt`, hint: 'You already added this photo. Choose a different part of the receipt.' }
+	}
 	return verdict === 'format'
 		? {
 				title: `${name} can’t be used`,

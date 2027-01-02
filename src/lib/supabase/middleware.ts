@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import type { Database } from '@/types/database.types'
+import type { Database } from '@/types/database'
 
 // Pages anyone can open without an account: the landing and its two legal pages.
 const PUBLIC_PAGES = ['/', '/privacy', '/terms']

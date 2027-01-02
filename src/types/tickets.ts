@@ -1,4 +1,4 @@
-import type { Database } from '@/types/database.types'
+import type { Database } from '@/types/database'
 import type { StoreRef } from '@/types/stores'
 
 export type Ticket = Database['public']['Tables']['tickets']['Row']

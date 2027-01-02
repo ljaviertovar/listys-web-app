@@ -1,4 +1,4 @@
-import type { Database } from '@/types/database.types'
+import type { Database } from '@/types/database'
 
 export type Group = Database['public']['Tables']['groups']['Row']
 export type InsertGroup = Database['public']['Tables']['groups']['Insert']

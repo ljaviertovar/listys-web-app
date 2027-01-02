@@ -22,6 +22,9 @@ interface TicketUnreadableStateProps {
 	kind: 'failed' | 'no-items'
 	/** When the failed read started, so a busy service gets a short pause before the next try. */
 	attemptedAt?: string | null
+	/** Where the receipt is stored and how many reads it has had, to stop offering one past the limit. */
+	imageStorage?: string | null
+	attempts?: number | null
 	/** A way out of the receipt for the screens where the reading service failed; a sheet that closes itself has none. */
 	exit?: { href: string; label: string }
 	/** h1 when the screen names the page (the receipt's own screen hides its ticket); h2 inside a sheet or under another title. */
@@ -95,6 +98,8 @@ export function TicketUnreadableState({
 	onRetrySuccess,
 	storeRecognized = true,
 	attemptedAt = null,
+	imageStorage,
+	attempts,
 	exit,
 	headingLevel = 2,
 }: TicketUnreadableStateProps) {
@@ -156,7 +161,7 @@ export function TicketUnreadableState({
 							/>
 						) : null}
 						<TicketActions
-							ticket={{ id: ticketId, ocr_status: kind === 'failed' ? 'failed' : 'completed' }}
+							ticket={{ id: ticketId, ocr_status: kind === 'failed' ? 'failed' : 'completed', image_storage: imageStorage, ocr_attempts: attempts }}
 							allowRetry
 							retryLabel='Try Again'
 							retryVariant={photoProblem ? 'outline' : 'default'}

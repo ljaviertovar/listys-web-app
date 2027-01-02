@@ -105,6 +105,8 @@ export function TripReceiptDetailsSheet({
 								shoppingSessionId={shoppingSessionId}
 								storeRecognized={hasStoreDetails}
 								attemptedAt={details.processed_at ?? null}
+								imageStorage={details.image_storage}
+								attempts={details.ocr_attempts}
 								onRetrySuccess={() => onOpenChange(false)}
 								/>
 							</> : <><Card

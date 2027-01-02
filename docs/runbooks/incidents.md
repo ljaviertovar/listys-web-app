@@ -18,7 +18,7 @@ The repository does not establish configured alerts, a maintenance-mode switch o
 | Symptom | Check | Controlled next action |
 | --- | --- | --- |
 | Sign-in/redirect failure | Auth configuration, callback origin, cookies and failing route. | Correct reviewed configuration; re-authenticate with a test account. |
-| Receipt stuck pending/processing | Status/attempts, signed-URL generation, function availability and provider errors. | Diagnose dispatch first. Retry only after checking state/limits; retry clears extracted items. |
+| Receipt stuck pending/processing | Status/attempts, signed-URL generation, function availability and provider errors. | Diagnose dispatch first. Retry only after checking state/limits; retry clears extracted items. For receipts of the S3 pipeline follow the [stuck receipts](receipt-stuck.md), [dead-letter](receipt-dead-letters.md), [provider outage](receipt-provider-outage.md) and [budget](receipt-budget-exhausted.md) runbooks. |
 | Session completed but list did not sync | Completion response and sync RPC error. | Inspect both records before scoped repair; completion and sync are separate writes. |
 | Deleted receipt still occupies storage | Deletion logs and exact affected object paths. | Compare the affected paths against receipt records with read-only queries, then prepare a scoped cleanup plan. |
 | Experimental invite/realtime failure | Link expiry/revocation/uses, membership, RLS and publication. | Validate with isolated accounts; link revocation differs from collaborator removal. |

@@ -44,6 +44,10 @@ interface Props {
 	/** Replaces the items card when the receipt gave nothing to review (it could not be read, or had no lines). */
 	unreadable?: ReactNode
 	spendingPreference?: ReactNode
+	/** Whether the printed ticket shows; by default it does not when `unreadable` takes over and names the screen. */
+	showTicket?: boolean
+	/** Something to settle about the whole receipt, above its content. */
+	notice?: ReactNode
 	/** What follows the items (the summary and the receipt's actions), rendered on the server by the page. */
 	children?: ReactNode
 }
@@ -53,7 +57,7 @@ interface Props {
  * items from `lg`) and the two photo views, the items with their selection, and the bar and dialog that act on it. The compare view
  * edits the very selection the page shows, and the panel and the full-screen viewer share the photo being looked at.
  */
-export function TicketReview({ ticketId, title, imagePaths, items, status, ocrError, storeConfirmed, receiptDate = null, attachedSession = null, metadata, storeDetails, unreadable, spendingPreference, children }: Props) {
+export function TicketReview({ ticketId, title, imagePaths, items, status, ocrError, storeConfirmed, receiptDate = null, attachedSession = null, metadata, storeDetails, unreadable, spendingPreference, showTicket = !unreadable, notice, children }: Props) {
 	const router = useRouter()
 	const selection = useTicketSelection(items)
 	const photos = useTicketImageUrls(ticketId, imagePaths)
@@ -76,8 +80,8 @@ export function TicketReview({ ticketId, title, imagePaths, items, status, ocrEr
 	const attachmentVisibility = getReceiptAttachmentVisibility(!!attached)
 	const canCompare = status === 'completed' && items.length > 0
 	const hasPhotos = imagePaths.length > 0
-	const photoInPaper = hasPhotos && !unreadable
-	const contentRow = unreadable && storeDetails ? 'lg:row-start-2' : 'lg:row-start-1'
+	const photoInPaper = hasPhotos && showTicket && !unreadable
+	const contentRow = !showTicket && storeDetails ? 'lg:row-start-2' : 'lg:row-start-1'
 
 	const openCompare = () => {
 		setViewerOpen(false)
@@ -118,24 +122,25 @@ export function TicketReview({ ticketId, title, imagePaths, items, status, ocrEr
 				title={title}
 				back={{ href: '/tickets', label: 'Back to Receipts' }}
 				status={<TicketStatusChip status={status} />}
-				ticket={!unreadable}
-				details={!unreadable && (storeDetails || photoRow || spendingPreference) ? (
+				ticket={showTicket}
+				details={showTicket && (storeDetails || photoRow || spendingPreference) ? (
 					<div className='pt-3'>
 						{storeDetails ? <div className='py-2'>{storeDetails}</div> : null}
-						{storeDetails && (photoRow || spendingPreference) ? <div className='pl-12'><Separator /></div> : null}
-						{photoRow ? <div className='py-2'>{photoRow}</div> : null}
-						{photoRow && spendingPreference ? <div className='pl-12'><Separator /></div> : null}
+						{storeDetails && (photoInPaper || spendingPreference) ? <div className='pl-12'><Separator /></div> : null}
+						{photoInPaper ? <div className='py-2'>{photoRow}</div> : null}
+						{photoInPaper && spendingPreference ? <div className='pl-12'><Separator /></div> : null}
 						{spendingPreference ? <div className='py-3'>{spendingPreference}</div> : null}
 					</div>
 				) : null}
 			/>
 			<PageContainer>
+				{notice ? <div className='mb-4'>{notice}</div> : null}
 				<div
 					data-testid='ticket-review'
 					className='flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-6'
 				>
 					{unreadable && photoRow ? <div className='lg:hidden'>{photoRow}</div> : null}
-					{unreadable && storeDetails ? <div className='min-w-0 lg:col-span-2 lg:row-start-1'>{storeDetails}</div> : null}
+					{!showTicket && storeDetails ? <div className='min-w-0 lg:col-span-2 lg:row-start-1'>{storeDetails}</div> : null}
 
 					<div className={cn('min-w-0 lg:col-start-1', contentRow)}>
 						{unreadable ?? <TicketItemsCard

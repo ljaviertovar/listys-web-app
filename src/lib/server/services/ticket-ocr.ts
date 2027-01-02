@@ -20,6 +20,8 @@ export async function expireTicketReads(supabase: Supabase, userId: string, tick
     .update({ ocr_status: 'failed', ocr_error: OCR_TIMEOUT_MESSAGE, processed_at: new Date().toISOString() })
     .eq('user_id', userId)
     .in('ocr_status', ['pending', 'processing'])
+    // The receipts of the S3 pipeline are recovered by the reconciler and the lease, never by this sweep.
+    .eq('image_storage', 'supabase')
     .or(`processed_at.lt.${cutoff},and(processed_at.is.null,created_at.lt.${cutoff})`)
   if (ticketId) query = query.eq('id', ticketId)
   const { error } = await query

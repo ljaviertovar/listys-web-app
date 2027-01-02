@@ -1,4 +1,4 @@
-import type { Database } from '@/types/database.types'
+import type { Database } from '@/types/database'
 
 export type ListCollaborator = Database['public']['Tables']['list_collaborators']['Row']
 export type InsertListCollaborator = Database['public']['Tables']['list_collaborators']['Insert']

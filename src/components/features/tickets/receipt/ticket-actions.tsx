@@ -9,11 +9,12 @@ import { Refresh04Icon, Loading03Icon } from '@hugeicons/core-free-icons'
 import { Button } from '@/components/ui/button'
 import { retryTicketOCR } from '@/lib/api/endpoints'
 import type { Ticket } from '@/types'
+import { OCR_USER_RETRIES } from '@/lib/config/ocr-pipeline'
 import { DeleteReceiptButton } from './delete-receipt-button'
 import { useRetryCooldown } from './hooks/use-retry-cooldown'
 
 interface Props {
-	ticket: Pick<Ticket, 'id' | 'ocr_status'> & { ocr_attempts?: number | null; base_list_id?: string | null }
+	ticket: Pick<Ticket, 'id' | 'ocr_status'> & { ocr_attempts?: number | null; image_storage?: string | null; base_list_id?: string | null }
 	/** A receipt that finished without items can be read again too. */
 	allowRetry?: boolean
 	/** The retry button's label; "Read Receipt Again" unless the surface asks for something shorter. */
@@ -74,8 +75,10 @@ export function TicketActions({
 		}
 	}
 
+	// The server refuses a read past the limit (pipeline receipts only), so the button is not offered then.
+	const noRetriesLeft = ticket.image_storage === 's3' && (ticket.ocr_attempts ?? 0) >= OCR_USER_RETRIES.max
 	// Allow a new read for failed or pending tickets (do NOT show while processing).
-	const showRetryButton = ticket.ocr_status === 'failed' || ticket.ocr_status === 'pending' || allowRetry
+	const showRetryButton = !noRetriesLeft && (ticket.ocr_status === 'failed' || ticket.ocr_status === 'pending' || allowRetry)
 	const retryButtonLabel = retryLabel
 
 	// For stuck tickets in processing state, show delete button with a warning

@@ -1,4 +1,4 @@
-export type { Database, Json } from './database.types'
+export type { Database, Json } from './database'
 export type * from './base-lists'
 export type * from './navigation'
 export type * from './sharing'

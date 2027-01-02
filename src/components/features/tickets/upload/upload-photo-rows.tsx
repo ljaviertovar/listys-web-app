@@ -7,13 +7,16 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 
 import { formatPhotoSize, rejectionMessage, rejectionReason } from './helpers/classify-photo'
+import { photoRoleLabels } from './helpers/photo-roles'
 import type { PhotoPreview, PhotoRejection } from './hooks/use-photo-picker'
+import { PhotoOrderControls } from './photo-order-controls'
 
 interface UploadPhotoRowsProps {
 	previews: PhotoPreview[]
 	rejections: PhotoRejection[]
 	/** The photos are on their way: each row shows that it is being sent instead of that it is ready. */
 	uploading: boolean
+	onMove: (id: string, step: -1 | 1) => void
 	onDismissRejection: (id: string) => void
 }
 
@@ -48,13 +51,14 @@ function PhotoThumb({ url }: { url: string }) {
  * The photos as a list, for the two moments a grid of squares says too little: a refused photo that has to say why, and photos
  * being sent. Every row keeps the file name in mono so a person can tell which photo it is about.
  */
-export function UploadPhotoRows({ previews, rejections, uploading, onDismissRejection }: UploadPhotoRowsProps) {
+export function UploadPhotoRows({ previews, rejections, uploading, onMove, onDismissRejection }: UploadPhotoRowsProps) {
+	const roles = photoRoleLabels(previews.length)
 	return (
 		<ul
 			data-testid='upload-ticket-photo-rows'
 			className='flex flex-col gap-2'
 		>
-			{previews.map(photo => (
+			{previews.map((photo, index) => (
 				<li
 					key={photo.id}
 					data-testid='upload-ticket-photo-row'
@@ -62,7 +66,9 @@ export function UploadPhotoRows({ previews, rejections, uploading, onDismissReje
 				>
 					<PhotoThumb url={photo.url} />
 					<span className='flex min-w-0 flex-1 flex-col gap-1.5'>
-						<span className='truncate font-mono text-xs leading-[1.3] font-medium text-foreground'>{photo.file.name}</span>
+						<span className='truncate font-mono text-xs leading-[1.3] font-medium text-foreground'>
+							<span data-testid='photo-role'>{index + 1} · {roles[index]}</span> · {photo.file.name}
+						</span>
 						{uploading ? (
 							<Progress
 								indeterminate
@@ -74,6 +80,9 @@ export function UploadPhotoRows({ previews, rejections, uploading, onDismissReje
 							<span className='text-xs leading-[1.4] text-muted-foreground dark:text-muted-foreground'>{formatPhotoSize(photo.file.size)} · Ready</span>
 						)}
 					</span>
+					{uploading ? null : (
+						<PhotoOrderControls index={index} count={previews.length} label={`photo ${index + 1} (${roles[index]})`} onMove={step => onMove(photo.id, step)} />
+					)}
 					{uploading ? null : (
 						<HugeiconsIcon
 							icon={Tick02Icon}

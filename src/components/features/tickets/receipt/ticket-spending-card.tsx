@@ -19,10 +19,12 @@ function getSpendingDescription({ included, hasTotal }: { included: boolean; has
  * Whether the receipt counts in spending, in the same row as the store and photo sections around it: a tile, a title and one
  * line that says the state, with the switch at the end. The state is said once; there is no second badge.
  */
-export function TicketSpendingCard({ ticketId, included, hasTotal }: {
+export function TicketSpendingCard({ ticketId, included, hasTotal, disabled = false }: {
 	ticketId: string
 	included: boolean
 	hasTotal: boolean
+	/** The receipt was not read successfully (yet): the server refuses the change, so the switch is off. */
+	disabled?: boolean
 }) {
 	const switchId = useId()
 	const router = useRouter()
@@ -30,7 +32,7 @@ export function TicketSpendingCard({ ticketId, included, hasTotal }: {
 	const [error, setError] = useState<string | null>(null)
 
 	function save(include: boolean) {
-		if (saving || (include && !hasTotal)) return
+		if (disabled || saving || (include && !hasTotal)) return
 		setError(null)
 		startSaving(async () => {
 			try {
@@ -77,6 +79,8 @@ export function TicketSpendingCard({ ticketId, included, hasTotal }: {
 									/>
 									Saving…
 								</>
+							) : disabled ? (
+								'You can change this once the receipt is read.'
 							) : (
 								getSpendingDescription({ included, hasTotal })
 							)}
@@ -85,7 +89,7 @@ export function TicketSpendingCard({ ticketId, included, hasTotal }: {
 					<Switch
 						id={switchId}
 						checked={included}
-						disabled={saving || (!hasTotal && !included)}
+						disabled={disabled || saving || (!hasTotal && !included)}
 						onCheckedChange={save}
 						aria-describedby={`${switchId}-help`}
 					/>

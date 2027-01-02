@@ -1,0 +1,51 @@
+{
+	"currency": "CAD",
+	"receipts": [
+		{
+			"photo": "test-receipt-1.jpg",
+			"storeName": "metro",
+			"purchaseDate": "2026-10-11",
+			"subtotal": 81.15,
+			"tax": 3.35,
+			"total": 84.5,
+			"itemCount": 18,
+			"linesSum": 81.15,
+			"traps": [
+				"The date is printed twice with different orders (26/10/11 and 10/11/2026) and means the same day",
+				"Rows priced by weight (kg at a price per kg) print the amount on the second line",
+				"'Saving' lines sit under a row, are not items, and the row price is already net of them"
+			]
+		},
+		{
+			"photo": "test-receipt-2.jpg",
+			"storeName": "FORTINOS",
+			"purchaseDate": "2026-09-12",
+			"subtotal": 276.25,
+			"tax": 5.2,
+			"total": 281.45,
+			"itemCount": 36,
+			"linesSum": 276.25,
+			"traps": [
+				"The only date is 26/09/12 (year/month/day); read as day/month/year it would be 2012",
+				"A row with a multiplier ('(2) ... 2 @ $3.29') prints a single amount of 6.58",
+				"Rows priced by weight print the amount on the second line, away from the product name",
+				"Only part of the price column is under the 'H' tax flag; the tax applies to 39.98 of the lines"
+			]
+		},
+		{
+			"photo": "test-receipt-3.jpg",
+			"storeName": "Walmart",
+			"purchaseDate": "2026-09-13",
+			"subtotal": 84.13,
+			"tax": 4.8,
+			"total": 88.93,
+			"itemCount": 21,
+			"linesSum": 84.13,
+			"traps": [
+				"A large survey and prize advert sits above the store details and is not part of the receipt",
+				"The same product is printed on several rows (five Oikos, two Coca-Cola, two Jell-O) and every row is an item",
+				"The date is MM/DD/YY (09/13/26); the 13 settles the order"
+			]
+		}
+	]
+}
