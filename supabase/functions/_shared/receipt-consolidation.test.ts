@@ -63,6 +63,26 @@ describe('consolidateReceipt', () => {
 		expect(result).toMatchObject({ status: 'needs_review', reviewReason: 'page_order' })
 	})
 
+	it('multiplies the unit price by the quantity when adding up the lines', () => {
+		// "2 x 18.00 = 36.00": the price is per unit, so the lines add up to 22.50 + 36.00 + 45.90.
+		const lines: PageItem[] = [
+			{ ...item('milk', 22.5) },
+			{ ...item('bread', 18), quantity: 2 },
+			{ ...item('eggs', 45.9) },
+		]
+
+		expect(consolidateReceipt([page({ items: lines, total: 104.4 })], options).status).toBe('completed')
+		// Weighed goods: 0.5 kg at 39.00 per kg is 19.50, rounded to cents.
+		const weighed: PageItem[] = [{ ...item('apples', 39), quantity: 0.5 }, item('milk', 22.5)]
+
+		expect(consolidateReceipt([page({ items: weighed, total: 42 })], options).status).toBe('completed')
+		// A line left out is still caught once quantities count.
+		expect(consolidateReceipt([page({ items: lines.slice(0, 2), total: 104.4 })], options)).toMatchObject({
+			status: 'needs_review',
+			reviewReason: 'missing_lines',
+		})
+	})
+
 	it('sends a receipt to review when the lines fall short of the total, and accepts the usual ways of adding up', () => {
 		const lines = [item('a', 40), item('b', 40)]
 

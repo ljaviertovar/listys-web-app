@@ -10,7 +10,7 @@ export interface PageItem {
 	category: string
 	quantity: number
 	unit: string
-	/** The amount printed on that row, not multiplied by the quantity. */
+	/** The price of ONE unit, as stored and as spending is computed (`price * quantity`). Never the row amount. */
 	price: number | null
 }
 
@@ -171,7 +171,9 @@ function linesMissing(items: readonly PageItem[], pages: readonly PageReading[],
 	const total = pages[pages.length - 1].total
 	if (total === null || items.length === 0 || items.some(item => item.price === null)) return false
 
-	const lines = items.reduce((sum, item) => sum + toCents(item.price ?? 0), 0) / CENTS
+	// `price` is per unit, so a row of "2 x 18.00" is worth 36.00. Summing the bare price made every row with a quantity
+	// above one look like a missing line.
+	const lines = items.reduce((sum, item) => sum + toCents((item.price ?? 0) * item.quantity), 0) / CENTS
 	const tolerance = Math.max(options.totalToleranceAbs, options.totalToleranceRatio * total)
 	const within = (value: number, target: number) => Math.abs(value - target) <= tolerance
 
