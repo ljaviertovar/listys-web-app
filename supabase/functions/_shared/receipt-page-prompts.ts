@@ -68,7 +68,7 @@ function countryHint(countryCode: string | null | undefined): string {
 	return trimmed && COUNTRY_CODE_PATTERN.test(trimmed) ? NUMBER_AND_DATE_FORMAT_HINT(trimmed.toUpperCase()) : ''
 }
 
-const ITEM_SCHEMA = `ITEM SCHEMA: {"name":"string","category":"string","quantity":number,"unit":"string","price":number|null}. Never use null for quantity or unit (default to 1 and "unit"). "price" is the amount printed on that product row.`
+const ITEM_SCHEMA = `ITEM SCHEMA: {"name":"string","category":"string","quantity":number,"unit":"string","price":number|null}. Never use null for quantity or unit (default to 1 and "unit"). "price" is the price of ONE unit: when a row shows a quantity and a row amount, divide the amount by the quantity (2 x 18.00 = 36.00 gives quantity 2 and price 18.00).`
 
 export interface ReceiptPagePromptOptions {
 	/** ISO 3166 alpha-2 code of the country the person lives in, as a hint for number and date formats. */
